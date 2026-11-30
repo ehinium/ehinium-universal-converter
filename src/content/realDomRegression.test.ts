@@ -106,6 +106,22 @@ function expectIdempotent(root: HTMLElement, expectedBadges: number): void {
   expectEqual(root.querySelectorAll("[data-ehinium-price-key]").length, 0, "no broad price marker");
 }
 
+// Thousands grouped by a typographic space, with the sign in the same node or
+// its own; separate prices stay separate. The first is Yandex Market's markup,
+// six-per-em spaces (U+2006) included.
+for (const [markup, expected] of [
+  ['<span data-auto="snippet-price-current"><span>7 275</span><span> <!-- -->₽</span></span>', "7275"],
+  ["<h3><span>7 275 ₽</span></h3>", "7275"],
+  ["<h3><span>7 275</span><span> ₽</span></h3>", "7275"],
+  ["<p><s>990</s><b>750</b><span>₽</span></p>", "750"],
+] as const) {
+  const root = createRoot(markup);
+  render(root);
+  const amounts = [...root.querySelectorAll(BADGE_SELECTOR)]
+    .map((badge) => badge.getAttribute("data-ehinium-key")?.split("|")[0]);
+  expectEqual(amounts.join(","), expected, `split thousands in ${markup}`);
+}
+
 {
   const root = createRoot('<p><strong>Standard with ads</strong><span>: 4.99€ / month</span></p>');
   expectIdempotent(root, 1);

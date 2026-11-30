@@ -29,7 +29,10 @@ export type CurrencyIdentifierSupport = {
 };
 
 const digitPattern = "[0-9٠-٩۰-۹]";
-const groupingSeparatorPattern = "[ ,.\\u00a0\\u202f\\u2009'’٬]";
+// Besides the space, no-break and thin spaces, shops group thousands with other
+// typographic spaces (hair, figure, six-per-em) or an invisible one ("7 275 ₽").
+const typographicSpaces = "\\u2000-\\u200b\\u205f\\u2060\\ufeff";
+const groupingSeparatorPattern = `[ ,.\\u00a0\\u202f${typographicSpaces}'’٬]`;
 const decimalSeparatorPattern = "[.,٫]";
 const leadingDecimalAmountPattern = `${decimalSeparatorPattern}${digitPattern}+`;
 const indianGroupedAmountPattern =
@@ -41,7 +44,7 @@ const amountPattern =
   `${digitPattern}{1,3}(?:${groupingSeparatorPattern}${digitPattern}{3})+` +
   `(?:${decimalSeparatorPattern}${digitPattern}{1,3})?|${digitPattern}+` +
   `(?:${decimalSeparatorPattern}${digitPattern}+)?)`;
-const iranianGroupingSeparatorPattern = "[ ,.\\u00a0\\u202f\\u2009'’٬٫]";
+const iranianGroupingSeparatorPattern = `[ ,.\\u00a0\\u202f${typographicSpaces}'’٬٫]`;
 const iranianAmountPattern =
   `[+\\-−]?(?:${indianGroupedAmountPattern}|${leadingDecimalAmountPattern}|` +
   `${digitPattern}{1,3}(?:${iranianGroupingSeparatorPattern}${digitPattern}{3})+` +
@@ -448,7 +451,7 @@ function isWeakIdentifier(identifier: string): boolean {
 /** Grouped thousands or a decimal part: what prices look like, unlike model numbers. */
 function looksLikePrice(amountText: string): boolean {
   const normalized = normalizeDigits(amountText.trim());
-  return /[0-9][ ,.\u00a0\u202f\u2009'’٬][0-9]{3}/u.test(normalized) ||
+  return /[0-9][ ,.\u00a0\u202f\u2000-\u200b\u205f\u2060\ufeff'’٬][0-9]{3}/u.test(normalized) ||
     /[.,٫][0-9]{2,3}$/u.test(normalized);
 }
 
@@ -462,7 +465,7 @@ function looksLikePrice(amountText: string): boolean {
 function hasSingleLetterPriceShape(raw: string, amountText: string, direction: "prefix" | "suffix"): boolean {
   if (direction === "suffix") {
     return /[0-9٠-٩۰-۹][\s\u00a0\u202f]+\p{L}$/u.test(raw.trim()) &&
-      /[0-9][ ,.\u00a0\u202f\u2009'’٬][0-9]{3}/u.test(normalizeDigits(amountText));
+      /[0-9][ ,.\u00a0\u202f\u2000-\u200b\u205f\u2060\ufeff'’٬][0-9]{3}/u.test(normalizeDigits(amountText));
   }
   const spaced = /^\p{L}[\s\u00a0\u202f]+/u.test(raw.trim());
   return spaced || looksLikePrice(amountText);
