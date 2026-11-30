@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 - 2026-11-30
+
+### Fixed
+
+- Prices whose thousands are grouped by a typographic space (six-per-em, hair, figure, en or em space) or an invisible one convert in full. Yandex Market writes `7 275 ₽` with six-per-em spaces, and EUC converted it as 275.
+
 ## 1.0.4 - 2026-11-27
 
 ### Fixed

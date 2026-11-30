@@ -510,6 +510,12 @@ expectCurrencies("Product eur 80", []);
   expectCurrencies("$5 - 50 pieces", [{ amount: 5, currency: "USD" }]);
   expectCurrencies("9,99 - 19,99 €", [{ amount: 9.99, currency: "EUR" }, { amount: 19.99, currency: "EUR" }]);
   expectCurrencies("Ceny od 1 500 - 2 700 zł", [{ amount: 1500, currency: "PLN" }, { amount: 2700, currency: "PLN" }]);
+  // Thousands grouped by typographic or invisible spaces (Yandex Market's "7 275 ₽").
+  expectCurrencies("7 275 ₽", [{ amount: 7275, currency: "RUB" }]);
+  expectCurrencies("7 275 ₽", [{ amount: 7275, currency: "RUB" }]);
+  expectCurrencies("7​275 ₽", [{ amount: 7275, currency: "RUB" }]);
+  expectCurrencies("1 299 990 ₽", [{ amount: 1299990, currency: "RUB" }]);
+  expectCurrencies("$1 299.50", [{ amount: 1299.5, currency: "USD" }]);
   // A discount after a price and a number ending a product name bound no range.
   expectCurrencies("$19.99 -20%", [{ amount: 19.99, currency: "USD" }]);
   expectCurrencies("€19,99 −20%", [{ amount: 19.99, currency: "EUR" }]);

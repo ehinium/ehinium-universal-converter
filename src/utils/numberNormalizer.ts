@@ -5,7 +5,8 @@ export type NormalizedNumber = {
   groupingSeparators: string[];
 };
 
-const groupingSeparatorRegex = /[\u0020\u00a0\u202f\u2009'’]/gu;
+// Typographic and zero-width spaces group thousands too ("7 275", see currencyParser).
+const groupingSeparatorRegex = /[\u0020\u00a0\u202f\u2000-\u200b\u205f\u2060\ufeff'’]/gu;
 
 function normalizeDigits(value: string): string {
   return value
@@ -14,7 +15,7 @@ function normalizeDigits(value: string): string {
 }
 
 function uniqueSeparators(value: string): string[] {
-  return [...new Set(value.match(/[\u0020\u00a0\u202f\u2009'’,.]/gu) ?? [])];
+  return [...new Set(value.match(/[\u0020\u00a0\u202f\u2000-\u200b\u205f\u2060\ufeff'’,.]/gu) ?? [])];
 }
 
 function separatorIsDecimal(
