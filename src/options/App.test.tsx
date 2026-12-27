@@ -1,5 +1,4 @@
 import { Window } from "happy-dom";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { ComponentType, ReactNode } from "react";
 import type { Root } from "react-dom/client";
@@ -22,6 +21,9 @@ const initialSettings: UserSettings = {
   targetTemperatureUnit: "auto",
   whitelist: [],
   blacklist: [],
+  favoriteCurrencies: [],
+  siteCurrencies: {},
+  numberFormat: "exact",
 };
 
 function expect(condition: unknown, description: string): asserts condition {
@@ -112,44 +114,8 @@ for (const [name, value] of Object.entries({
   Object.defineProperty(globalThis, name, { configurable: true, value });
 }
 
-let intersectionCallback: IntersectionObserverCallback | null = null;
-let observedSectionIds = new Set<string>();
 let lastScrolledSectionId: string | null = null;
 
-class TestIntersectionObserver {
-  readonly root = null;
-  readonly rootMargin: string;
-  readonly thresholds: readonly number[];
-
-  constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
-    intersectionCallback = callback;
-    this.rootMargin = options?.rootMargin ?? "0px";
-    this.thresholds = Array.isArray(options?.threshold)
-      ? options.threshold
-      : [options?.threshold ?? 0];
-  }
-
-  observe(target: Element): void {
-    observedSectionIds.add(target.id);
-  }
-
-  unobserve(target: Element): void {
-    observedSectionIds.delete(target.id);
-  }
-
-  disconnect(): void {
-    observedSectionIds = new Set();
-  }
-
-  takeRecords(): IntersectionObserverEntry[] {
-    return [];
-  }
-}
-
-Object.defineProperty(globalThis, "IntersectionObserver", {
-  configurable: true,
-  value: TestIntersectionObserver,
-});
 class TestResizeObserver implements ResizeObserver {
   disconnect(): void {}
   observe(): void {}
@@ -318,13 +284,13 @@ async function changeValue(
 
 async function openSection(name: string): Promise<void> {
   const button = getButton(name);
-  const sectionId = button.getAttribute("aria-controls");
-  expect(sectionId, `${name} navigation should identify its section`);
+  const sectionId = name.toLowerCase().replace(" ", "-");
   await act(async () => { button.click(); });
   await waitFor(
     () => {
-      expectEqual(button.getAttribute("aria-current"), "page", `${name} active navigation state`);
+      expectEqual(button.getAttribute("aria-current"), "location", `${name} active navigation state`);
       expectEqual(lastScrolledSectionId, sectionId, `${name} scroll target`);
+      expectEqual(document.activeElement?.id, sectionId, `${name} receives focus`);
     },
     `${name} navigation`
   );
@@ -358,183 +324,65 @@ try {
 
   await waitFor(() => expect(document.querySelector("#extension-enabled"), "Options settings did not load"), "options load");
 
-  expect(document.querySelector("h1")?.textContent === "Settings", "Dedicated settings shell should render");
-  expect(
-    document.querySelector("header")?.textContent?.includes("Ehinium Universal Converter"),
-    "Settings header should expose the exact product name"
-  );
-  const settingsHeader = getElement<HTMLElement>("header");
-  const settingsLogo = getElement<HTMLImageElement>('header img[src="/icons/icon-128.png"]');
-  expect(settingsLogo.classList.contains("size-9"), "Settings header should retain a compact visible logo");
-  expect(!settingsHeader.textContent?.includes("Configure conversions, website rules, and appearance."), "Settings header should remove the descriptive sentence");
-  expect(settingsHeader.classList.contains("border-b") && settingsHeader.classList.contains("border-border"), "Settings header should retain its subtle bottom separator");
-  expectEqual(
-    Array.from(document.querySelectorAll("nav button"), (button) => button.textContent?.trim()),
-    ["General", "Currencies", "Units", "Website rules", "Appearance", "About"],
-    "settings navigation"
-  );
-  expectEqual(getButton("General").getAttribute("aria-current"), "page", "active navigation state");
-  expectEqual(
-    Array.from(document.querySelectorAll("section h2"), (heading) => heading.textContent?.trim()),
-    ["General", "Currencies", "Units", "Website rules", "Appearance", "About"],
-    "all settings sections should remain mounted in document order"
-  );
-  expectEqual(
-    Array.from(observedSectionIds),
-    ["general", "currencies", "units", "website-rules", "appearance", "about"],
-    "scrollspy section observations"
-  );
-  for (const button of document.querySelectorAll<HTMLButtonElement>("nav button")) {
-    const sectionId = button.getAttribute("aria-controls");
-    expect(sectionId && document.getElementById(sectionId), `${button.textContent} should target a stable section id`);
-  }
+  expectEqual(document.querySelector("h1")?.textContent, "Settings for ehinium Universal Converter", "page heading");
+  const sectionNames = ["General", "Currencies", "Units", "Website rules", "Appearance", "About"];
+  expectEqual(Array.from(document.querySelectorAll("nav button"), (button) => button.textContent?.trim()), sectionNames, "settings navigation");
+  expectEqual(Array.from(document.querySelectorAll("section h2"), (heading) => heading.textContent?.trim()), sectionNames, "all sections stay mounted in order");
+  expectEqual(getButton("General").getAttribute("aria-current"), "location", "first section starts active");
 
-  const unitsSection = getElement<HTMLElement>("#units");
+  // Scrolling highlights the last section that passed the top third of the window
+  const tops = { general: -900, currencies: -500, units: -100, "website-rules": 400, appearance: 900, about: 1400 };
+  for (const [id, top] of Object.entries(tops)) {
+    getElement<HTMLElement>(`#${id}`).getBoundingClientRect = () => ({ top, bottom: top + 300 }) as DOMRect;
+  }
+  Object.defineProperty(browserWindow, "scrollY", { configurable: true, value: 900 });
+  Object.defineProperty(document.documentElement, "scrollHeight", { configurable: true, value: 5000 });
   await act(async () => {
-    intersectionCallback?.(
-      [{ target: unitsSection, isIntersecting: true, intersectionRatio: 0.8 } as unknown as IntersectionObserverEntry],
-      {} as IntersectionObserver
-    );
+    window.dispatchEvent(new browserWindow.Event("scroll") as unknown as Event);
   });
-  expectEqual(getButton("Units").getAttribute("aria-current"), "page", "scrollspy active navigation state");
+  expectEqual(getButton("Units").getAttribute("aria-current"), "location", "section follows scrolling");
   await openSection("General");
 
-  const optionsSource = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
-  const generalSectionSource = readFileSync(new URL("./components/GeneralSection.tsx", import.meta.url), "utf8");
-  const optionsHeaderSource = readFileSync(new URL("./components/OptionsHeader.tsx", import.meta.url), "utf8");
-  const optionsSectionSource = readFileSync(new URL("./components/OptionsSection.tsx", import.meta.url), "utf8");
-  const currenciesSectionSource = readFileSync(new URL("./components/CurrenciesSection.tsx", import.meta.url), "utf8");
-  const unitsSectionSource = readFileSync(new URL("./components/UnitsSection.tsx", import.meta.url), "utf8");
-  const themeControlSource = readFileSync(new URL("./components/ThemePreferenceControl.tsx", import.meta.url), "utf8");
-  const appearanceSectionSource = readFileSync(new URL("./components/AppearanceSection.tsx", import.meta.url), "utf8");
-  const settingsGroupSource = readFileSync(new URL("./components/SettingsGroup.tsx", import.meta.url), "utf8");
-  const settingsRowSource = readFileSync(new URL("./components/SettingsRow.tsx", import.meta.url), "utf8");
-  const controlWidthsSource = readFileSync(new URL("./components/settings-control-widths.ts", import.meta.url), "utf8");
-  const segmentedControlSource = readFileSync(new URL("../components/SegmentedControl.tsx", import.meta.url), "utf8");
-  const selectSource = readFileSync(new URL("../components/ui/select.tsx", import.meta.url), "utf8");
-  const inputSource = readFileSync(new URL("../components/ui/input.tsx", import.meta.url), "utf8");
-  const optionsCss = readFileSync(new URL("./App.css", import.meta.url), "utf8");
-  const globalsCss = readFileSync(new URL("../styles/globals.css", import.meta.url), "utf8");
-  expect(!optionsSource.includes("SettingsApp"), "Options must not use the legacy shared composition");
-  expect(
-    generalSectionSource.includes('import { SegmentedControl } from "../../components/SegmentedControl"') &&
-      themeControlSource.includes('import { SegmentedControl } from "../../components/SegmentedControl"'),
-    "Settings should use the shared conversion-mode component"
-  );
-  expect(
-    !generalSectionSource.includes('role="radiogroup"') &&
-      !themeControlSource.includes('role="radiogroup"'),
-    "Theme and Conversion mode should not duplicate segmented-control markup"
-  );
-  expect(settingsGroupSource.includes('<Card className="gap-0 overflow-hidden py-0">'), "Settings groups should use the shared Card without radius overrides");
-  expect(settingsGroupSource.includes('<FieldGroup className="gap-0">'), "Grouped rows should use one edge-to-edge content region");
-  expect(settingsGroupSource.includes("<Separator />"), "Grouped settings should use direct 1px separators");
-  expect(!/Card className=.*(?:rounded|shadow|ring|border)/u.test(settingsGroupSource), "Card usage must not override official surface geometry");
-  expect(settingsRowSource.includes('flex min-h-14 flex-col items-stretch justify-between gap-3 px-4 py-4 sm:flex-row sm:items-center sm:gap-6'), "Settings rows share one responsive alignment contract");
-  expect(settingsRowSource.includes('space-y-1'), "Settings rows use a consistent title-to-description gap");
-  expect(segmentedControlSource.includes('RadioGroup'), "Shared segmented control uses single-selection radios");
-  expect(segmentedControlSource.includes('grid-cols-3') && segmentedControlSource.includes('rounded-lg bg-muted p-1'), "Theme and Conversion mode share one connected visual treatment");
-  expect(segmentedControlSource.includes('bg-background text-foreground shadow-sm') && !segmentedControlSource.includes('bg-primary'), "Shared segmented selection uses a raised neutral surface");
-  expect(!segmentedControlSource.includes('bg-foreground text-background'), "Shared segmented selection avoids foreground/background inversion");
-  expect(appearanceSectionSource.includes("SelectTrigger") && appearanceSectionSource.includes("SelectContent"), "Short appearance choices use the shared Radix Select");
-  expect(![appearanceSectionSource, currenciesSectionSource, unitsSectionSource].some((source) => source.includes("NativeSelect") || source.includes("<select")), "Settings have no native select usage");
-  expect(!globalsCss.includes("native-select"), "Obsolete native-select dark-mode CSS is removed");
-  expect(!/(?:SelectTrigger)[^>]*className="[^"]*(?:h-|rounded-|py-|px-|text-|leading-|shadow-|ring-|border-)/u.test(appearanceSectionSource), "Settings selects do not override official control geometry");
-  expect(inputSource.includes('h-9 w-full min-w-0 rounded-md border border-input') && selectSource.includes('data-[size=default]:h-9') && selectSource.includes('rounded-md border border-input'), "Input and SelectTrigger share the official height, radius, and border contract");
-  expect(inputSource.includes('focus-visible:ring-[3px] focus-visible:ring-ring/50') && selectSource.includes('focus-visible:ring-[3px] focus-visible:ring-ring/50'), "Input and SelectTrigger share the official focus treatment");
-  expect(selectSource.includes("<SelectScrollUpButton />") && selectSource.includes("<SelectScrollDownButton />"), "SelectContent preserves official scroll controls");
-  expect(selectSource.includes("SelectPrimitive.Portal") && selectSource.includes("max-h-(--radix-select-content-available-height)") && selectSource.includes("overflow-y-auto"), "SelectContent uses the official portal and bounded scroll viewport");
-  expect(!optionsSource.includes("switch (activeSection)"), "Options must not conditionally replace active sections");
-  expect(optionsSource.includes('className="grid gap-12"'), "Options should render a continuous section stack");
-  expect(optionsSource.includes("max-w-[1120px]"), "Options shell should retain its restrained desktop width contract");
-  expect(optionsSource.includes("lg:grid-cols-[192px_minmax(0,1fr)]") && optionsSource.includes("lg:gap-10"), "Options shell should use the refined desktop grid");
-  expect(optionsSource.includes('max-w-[780px]'), "Options main content should remain width-constrained");
-  expect(optionsHeaderSource.includes('max-w-[1120px]') && optionsHeaderSource.includes('px-6') && optionsHeaderSource.includes('sm:px-8'), "Settings header should align with the page grid");
-  expect(optionsHeaderSource.includes('py-3') && !optionsHeaderSource.includes('py-4'), "Settings header should use reduced vertical padding");
-  expect(optionsHeaderSource.includes('size-9') && !optionsHeaderSource.includes('size-10'), "Settings header should use the reduced logo size");
-  expect(optionsHeaderSource.includes('gap-2.5') && optionsHeaderSource.includes('gap-0.5'), "Settings header should use compact horizontal and title spacing");
-  expect(optionsHeaderSource.includes('text-[22px]') && optionsHeaderSource.includes('text-xs'), "Settings header should use the compact title and product-name scale");
-  expect(!optionsHeaderSource.includes('Configure conversions, website rules, and appearance.'), "Settings header source should omit the former description");
-  expect(optionsSectionSource.includes('gap-5') && optionsSectionSource.includes('mt-1.5'), "Sections should share the refined vertical rhythm");
-  expect(controlWidthsSource.includes('short: "w-full sm:w-52 sm:max-w-[50%]"') && controlWidthsSource.includes('standard: "w-full sm:w-72 sm:max-w-[50%]"') && controlWidthsSource.includes('wide: "w-full sm:w-80 sm:max-w-[50%]"'), "Control widths should use shared responsive presets");
-  expect(appearanceSectionSource.match(/settingsControlWidths\.short/gu)?.length === 2, "Equivalent appearance selects should share the short width preset");
-  expect(currenciesSectionSource.includes('settingsControlWidths.wide'), "Currency controls should use the wide width preset");
-  expect(!unitsSectionSource.includes('controlClassName='), "Equivalent unit selects should share the standard default width");
-  expect(!/#[0-9a-f]{3,8}\b/iu.test(optionsCss), "Options document CSS should not use hard-coded colors");
-  expect(/overflow-x\s*:\s*hidden/u.test(optionsCss), "Options document should prevent horizontal scrolling");
-
-  const activeNavigation = getButton("General");
+  const headerStatus = (): string => getElement('header [role="status"]').textContent ?? "";
+  expectEqual(headerStatus(), "All changes saved", "save status is in the page header");
   const masterSwitch = getElement<HTMLButtonElement>("#extension-enabled");
-  expect(activeNavigation.classList.contains("h-9"), "Settings navigation retains its compact approved height");
-  expect(activeNavigation.classList.contains("bg-secondary"), "Selected navigation should use a semantic neutral surface");
-  expect(!activeNavigation.classList.contains("bg-primary"), "Selected navigation should not use the brand surface");
-  expect(document.querySelector("section h2")?.className.includes("text-[22px]"), "Section headings should use the compact 22px scale");
-  expect(masterSwitch.closest<HTMLElement>(".flex.min-h-14") !== null, "Switch row uses stable horizontal alignment");
-  expect(!/<Switch[\s\S]*?className=/u.test(generalSectionSource), "Switch usage should not override official geometry");
+  const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#conversion-mode [data-slot="radio-group-item"]'));
 
-  for (const token of [
-    "background",
-    "foreground",
-    "card",
-    "card-foreground",
-    "secondary",
-    "secondary-foreground",
-    "muted",
-    "muted-foreground",
-    "accent",
-    "accent-foreground",
-    "border",
-    "input",
-  ]) {
-    const declarations = Array.from(
-      globalsCss.matchAll(new RegExp(`--${token}:\\s*oklch\\([^\\n;]+`, "gu")),
-      (match) => match[0]
-    );
-    expect(declarations.length > 0, `Expected semantic token --${token}`);
-    for (const declaration of declarations) {
-      const chroma = declaration.match(/oklch\([^\s]+\s+([^\s/)]+)/u)?.[1];
-      expectEqual(chroma, "0", `${token} should remain neutral`);
-    }
-  }
-
-  expectEqual(masterSwitch.getAttribute("role"), "switch", "master switch role");
-  expectEqual(document.querySelector('[data-slot="item"]'), null, "Settings rows use the stable shared row layout");
-  for (const id of ["extension-enabled", "target-currency", "unit-system", "length-target", "weight-target", "temperature-target", "badge-style", "badge-visibility"]) {
-    expectEqual(
-      getElement<HTMLElement>(`#${id}`).closest<HTMLElement>(".flex.min-h-14") !== null,
-      true,
-      `${id} stable horizontal row alignment`
-    );
-  }
-
-  const conversionModeGroup = getElement<HTMLDivElement>('#conversion-mode[data-slot="radio-group"]');
-  const conversionModeButtons = Array.from(
-    conversionModeGroup.querySelectorAll<HTMLInputElement>('[data-slot="radio-group-item"]')
-  );
-  expectEqual(
-    Array.from(conversionModeGroup.querySelectorAll("label > span")).map((button) => button.textContent?.trim()),
-    ["Currency", "Units", "Everything"],
-    "settings shared conversion modes"
-  );
-
+  // Saving never locks the controls or takes focus away
   holdNextSettingsWrite = true;
-  await act(async () => { conversionModeButtons[1]?.click(); });
-  await waitFor(() => expect(masterSwitch.disabled, "Controls should disable while saving"), "saving disabled state");
-  expect(conversionModeButtons.every((button) => button.disabled), "Dependent modes should disable while saving");
+  await act(async () => {
+    masterSwitch.focus();
+    masterSwitch.click();
+  });
+  await waitFor(() => expectEqual(headerStatus(), "Saving…", "pending status"), "saving status");
+  expect(document.activeElement === masterSwitch, "focus stays on the switch while saving");
+  expect(!document.querySelector("section :disabled"), "nothing is disabled while saving or while conversion is off");
   await act(async () => { releaseSettingsWrite?.(); });
-  await waitFor(() => expectEqual(storedSettings.converterMode, "units", "units mode persistence"), "units mode save");
-  await act(async () => { conversionModeButtons[2]?.click(); });
-  await waitFor(() => expectEqual(storedSettings.converterMode, "everything", "everything mode persistence"), "everything mode save");
-
-  await act(async () => { masterSwitch.click(); });
   await waitFor(() => expectEqual(storedSettings.enabled, false, "master disable persistence"), "master disable");
-  expect(conversionModeButtons.every((button) => button.disabled), "Global disable should disable conversion settings");
   await act(async () => { masterSwitch.click(); });
   await waitFor(() => expectEqual(storedSettings.enabled, true, "master enable persistence"), "master enable");
+  await act(async () => { modeButtons[1]?.click(); });
+  await waitFor(() => expectEqual(storedSettings.converterMode, "units", "units mode persistence"), "units mode save");
+  await act(async () => { modeButtons[2]?.click(); });
+  await waitFor(() => expectEqual(storedSettings.converterMode, "everything", "everything mode persistence"), "everything mode save");
 
   await openSection("Currencies");
-  await chooseSelect("target-currency", "USD - United States Dollar", 155);
+  const currencyButton = getElement<HTMLButtonElement>("#target-currency");
+  expectEqual(currencyButton.getAttribute("aria-label"), "Target currency: EUR - Euro", "currency button name");
+  await act(async () => { currencyButton.click(); });
+  const search = getElement<HTMLInputElement>('input[role="combobox"]');
+  expectEqual(document.querySelectorAll('[role="row"]').length, 155, "every target currency is offered once");
+  await changeValue(search, "us dollar", "input");
+  await act(async () => {
+    search.dispatchEvent(new browserWindow.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }) as unknown as KeyboardEvent);
+  });
   await waitFor(() => expectEqual(storedSettings.targetCurrency, "USD", "target currency persistence"), "target currency save");
+  expect(!document.querySelector('input[role="combobox"]'), "choosing a currency closes the list");
+  const priceExample = (): string => getElement("#price-format-example").textContent ?? "";
+  expectEqual(priceExample(), "$12,345.67", "price format example");
+  await act(async () => { getToggle("Short").click(); });
+  await waitFor(() => expectEqual(storedSettings.numberFormat, "short", "price format persistence"), "price format save");
+  expectEqual(priceExample(), "$12.3K", "the example follows the format");
   await act(async () => { getButton("Refresh").click(); });
   await waitFor(() => expect(networkRequestCount >= 2, "Rate refresh should use configured providers"), "rate refresh requests");
   await waitFor(() => expect(document.querySelector(".rate-status")?.textContent?.includes("Updated just now"), "Rate refresh status"), "rate refresh status");
@@ -550,34 +398,47 @@ try {
       "unit-system": "Imperial",
       "length-target": "Inches (in)",
       "weight-target": "Pounds (lb)",
-      "temperature-target": "Fahrenheit (deg F)",
+      "temperature-target": "Fahrenheit (°F)",
     }[id];
     await chooseSelect(id, optionLabel);
     await waitFor(() => expectEqual(String(storedSettings[key]), value, `${key} persistence`), `${key} save`);
   }
 
   await openSection("Website rules");
-  const whitelistField = getElement<HTMLTextAreaElement>("#whitelist-domains");
-  await changeValue(whitelistField, " amazon.com \n\nebay.co.uk", "input");
-  await waitFor(() => expectEqual(storedSettings.whitelist, ["amazon.com", "ebay.co.uk"], "whitelist normalization"), "whitelist save");
-  await changeValue(getElement<HTMLTextAreaElement>("#blacklist-domains"), "example.com\nblocked.test", "input");
-  await waitFor(() => expectEqual(storedSettings.blacklist, ["example.com", "blocked.test"], "blacklist normalization"), "blacklist save");
-  await openSection("About");
-  const aboutSection = getElement<HTMLElement>("#about");
-  const autosaveStatus = Array.from(document.querySelectorAll<HTMLElement>('[role="status"]')).find(
-    (element) => element.textContent?.includes("Settings saved automatically.")
-  );
-  expect(Boolean(autosaveStatus), "Global autosave status should remain available");
-  expect(!aboutSection.contains(autosaveStatus ?? null), "Global autosave status should not be part of About");
-  await openSection("Website rules");
-  expect(
-    getElement<HTMLTextAreaElement>("#whitelist-domains") === whitelistField,
-    "Navigation should preserve mounted field identity and drafts"
-  );
+  const blurred = async (field: HTMLElement): Promise<void> => {
+    await act(async () => {
+      field.dispatchEvent(new browserWindow.FocusEvent("focusout", { bubbles: true }) as unknown as FocusEvent);
+    });
+  };
+  const allowField = getElement<HTMLTextAreaElement>("#whitelist-domains");
+  const blockField = getElement<HTMLTextAreaElement>("#blacklist-domains");
+  await changeValue(allowField, "a", "input");
+  await changeValue(allowField, "amazon.com", "input");
+  expectEqual(storedSettings.whitelist, [], "a rule is not saved while it is typed");
+  expectEqual(headerStatus(), "Website rules not saved yet", "unsaved rules are announced");
+  await changeValue(allowField, " https://www.amazon.com/dp/1 \n\n*.ebay.co.uk\nnot-a-site", "input");
+  await blurred(allowField);
+  await waitFor(() => expectEqual(storedSettings.whitelist, ["www.amazon.com", "ebay.co.uk"], "addresses are reduced to sites"), "allow list save");
+  expect(getElement("#whitelist-domains-description").textContent?.includes("Not saved: not-a-site"), "invalid entry is named");
+  expectEqual(allowField.getAttribute("aria-invalid"), "true", "invalid entry marks the field");
+  await changeValue(blockField, "example.com\nblocked.test", "input");
+  await blurred(blockField);
+  await waitFor(() => expectEqual(storedSettings.blacklist, ["example.com", "blocked.test"], "block list persistence"), "block list save");
+
+  await changeValue(blockField, "nonsense", "input");
+  await blurred(blockField);
+  expect(getElement("#blacklist-domains-description").textContent?.includes("Not saved: nonsense"), "only entry is refused");
+  expectEqual(storedSettings.blacklist, ["example.com", "blocked.test"], "a typo does not empty the list");
+  await changeValue(blockField, "example.com\nblocked.test", "input");
+
+  // A rule added in the popup must survive the next change made here
+  await act(async () => {
+    storedSettings = { ...storedSettings, blacklist: [...storedSettings.blacklist, "shop.test"] };
+    storageListeners.forEach((listener) => listener({ [SETTINGS_KEY]: { newValue: storedSettings } }, "sync"));
+  });
+  expectEqual(blockField.value, "example.com\nblocked.test\nshop.test", "a rule from the popup is shown");
 
   await openSection("Appearance");
-  const themeGroup = getElement<HTMLDivElement>('[data-slot="radio-group"][aria-label="Theme preference"]');
-  expect(themeGroup.classList.contains("grid-cols-3"), "Theme uses the shared connected segmented control");
   expectEqual(getToggle("System").dataset.state, "checked", "default theme preference");
   await act(async () => { getToggle("Dark").click(); });
   await waitFor(() => expectEqual(storedTheme, "dark", "dark theme persistence"), "dark theme save");
@@ -600,72 +461,78 @@ try {
   expectEqual(document.documentElement.dataset.theme, "light", "system theme resolution");
   expect(themeWriteCount >= 3, "Theme changes should persist through Chrome sync storage");
 
-  await chooseSelect("badge-style", "Compact");
+  const previewStyle = (): string | undefined =>
+    document.querySelector<HTMLElement>('#appearance [data-euc-badge-host="true"]')?.dataset.ehiniumBadgeStyle;
+  expectEqual(previewStyle(), "default", "the preview starts with the saved badge style");
+  expect(document.querySelector('#appearance [inert] [data-euc-badge-value="2.27 kg"]'), "the preview has a sample that is only to look at");
+  expect(getElement("#badge-style-description").textContent?.includes("Compact is smaller"), "the styles are explained in words too");
+  expect(document.querySelector('[role="radiogroup"][aria-describedby="badge-style-description"]'), "and the control points to that text");
+  await act(async () => { getToggle("Compact").click(); });
+  expectEqual(previewStyle(), "compact", "the preview follows the choice");
+  expectEqual(document.querySelectorAll('#appearance [data-euc-badge-host="true"]').length, 1, "one badge in the preview");
   await waitFor(() => expectEqual(storedSettings.badgeStyle, "compact", "badge style persistence"), "badge style save");
+  expectEqual(storedSettings.blacklist.at(-1), "shop.test", "a later change keeps the rule added in the popup");
   await chooseSelect("badge-visibility", "Show on hover");
   await waitFor(() => expectEqual(storedSettings.badgeVisibility, "hover", "badge visibility persistence"), "badge visibility save");
 
   failNextSettingsWrite = true;
-  await chooseSelect("badge-style", "Minimal");
+  await act(async () => { getToggle("Minimal").click(); });
   await waitFor(
-    () => expect(document.querySelector('[role="alert"]')?.textContent?.includes("Simulated settings save failure"), "Save error should be visible"),
+    () => expectEqual(document.querySelector('header [role="alert"]')?.textContent, "Your last change wasn't saved. Try again.", "failed save message"),
     "save error status"
+  );
+  await waitFor(
+    () => {
+      expectEqual(getToggle("Compact").getAttribute("aria-checked"), "true", "the control returns to the stored value");
+      expectEqual(previewStyle(), "compact", "and so does the preview");
+    },
+    "failed save rollback"
   );
 
   await openSection("About");
-  expect(aboutSection.textContent?.includes("0.2.1"), "About should expose manifest version");
-  expect(aboutSection.textContent?.includes("Frankfurter with Fawaz fallback"), "About should expose existing providers");
-  expect(aboutSection.textContent?.includes("Ehsan Rabipour"), "About should identify the creator");
-  const creatorName = Array.from(aboutSection.querySelectorAll("p")).find(
-    (element) => element.textContent?.trim() === "Ehsan Rabipour"
-  );
-  expectEqual(creatorName?.nextElementSibling?.textContent?.trim(), "Creator", "creator subtitle");
-  expect(
-    !aboutSection.textContent?.includes("Product designer and creator of Ehinium Universal Converter."),
-    "About should remove the former creator subtitle"
-  );
-  expect(
-    !aboutSection.textContent?.includes("Designed and built by Ehsan Rabipour."),
-    "About should remove the standalone creator description"
-  );
-  expect(
-    !Array.from(aboutSection.querySelectorAll("h1, h2, h3, h4, h5, h6, [data-slot='card-title']")).some(
-      (element) => element.textContent?.trim() === "Creator"
-    ),
-    "About should remove the standalone Creator heading"
-  );
-  const versionLabel = Array.from(aboutSection.querySelectorAll("p")).find(
-    (element) => element.textContent?.trim() === "Version"
-  );
-  const projectLabel = Array.from(aboutSection.querySelectorAll("p")).find(
-    (element) => element.textContent?.trim() === "Project and legal"
-  );
-  expect(Boolean(projectLabel), "Project and legal should remain visible");
-  expectEqual(projectLabel?.className, versionLabel?.className, "shared About label typography");
-
-  const expectedAboutLinks = [
-    ["Email", "mailto:hello@ehsanrp.com", false],
-    ["Telegram", "https://t.me/ehinium", true],
-    ["X", "https://x.com/ehinium", true],
-    ["Instagram", "https://instagram.com/ehinium", true],
-    ["GitHub repository", "https://github.com/ehinium/ehinium-universal-converter", true],
-    ["Privacy policy", "https://ehinium.github.io/ehinium-universal-converter/privacy.html", true],
-  ] as const;
-
-  for (const [label, href, external] of expectedAboutLinks) {
-    const link = aboutSection.querySelector<HTMLAnchorElement>(`a[aria-label^="${label}:"]`);
-    expect(Boolean(link), `${label} link should have an accessible name`);
+  const aboutSection = getElement<HTMLElement>("#about");
+  for (const text of ["0.2.1", "Frankfurter and Fawaz", "Ehsan Rabipour"]) {
+    expect(aboutSection.textContent?.includes(text), `About shows ${text}`);
+  }
+  for (const [label, href] of [
+    ["Email", "mailto:hello@ehsanrp.com"],
+    ["Telegram", "https://t.me/ehinium"],
+    ["X", "https://x.com/ehinium"],
+    ["Instagram", "https://instagram.com/ehinium"],
+    ["Source code", "https://github.com/ehinium/ehinium-universal-converter"],
+    ["Privacy policy", "https://ehinium.github.io/ehinium-universal-converter/privacy.html"],
+  ] as const) {
+    const link = Array.from(aboutSection.querySelectorAll("a")).find((candidate) => candidate.textContent?.startsWith(label));
     expectEqual(link?.getAttribute("href"), href, `${label} link destination`);
-    expect(Boolean(link?.textContent?.trim()), `${label} link should have a visible label`);
-    if (external) {
-      expectEqual(link?.getAttribute("target"), "_blank", `${label} external target`);
-      const rel = link?.getAttribute("rel")?.split(/\s+/) ?? [];
-      expect(rel.includes("noreferrer") && rel.includes("noopener"), `${label} external rel safety`);
-    } else {
-      expectEqual(link?.getAttribute("target"), null, `${label} mail link target`);
+    if (href.startsWith("https:")) {
+      expectEqual(link?.getAttribute("target"), "_blank", `${label} opens a new tab`);
+      expect(link?.rel.includes("noopener") && link.textContent?.includes("opens in a new tab"), `${label} says it opens a new tab`);
     }
   }
-  expect(settingsWriteCount >= 12, "Options interactions should persist through the settings controller");
+  // The tab that opens after installing
+  await act(async () => { root?.unmount(); });
+  storedSettings = { ...initialSettings, targetCurrency: "USD", unitSystem: "metric" };
+  browserWindow.happyDOM.setURL("chrome-extension://ehinium/settings.html?setup");
+  root = createRoot(container);
+  await act(async () => {
+    root?.render(createElement(themeModule.ThemeProvider, null, createElement(appModule.default)));
+  });
+  await waitFor(() => expectEqual(document.querySelector("section h2")?.textContent, "Does this look right?", "first question"), "setup load");
+  expect(!document.querySelector("nav") && !document.querySelector("#general"), "nothing else is asked");
+  expectEqual(getElement("#target-currency").getAttribute("aria-label"), "Convert prices to: USD - United States Dollar", "US dollars are preselected");
+  expectEqual(getToggle("Metric").dataset.state, "checked", "the metric system is preselected");
+  await act(async () => { getToggle("Imperial").click(); });
+  await waitFor(() => expectEqual(storedSettings.unitSystem, "imperial", "setup units persistence"), "setup units save");
+  await act(async () => { getButton("Looks right").click(); });
+  expect(document.activeElement?.textContent === "You're all set", "the confirmation is announced");
+  expect(!window.location.search.includes("setup"), "reloading does not ask again");
+  expectEqual(storedSettings.unitSystem, "imperial", "confirming keeps the choice");
+  await act(async () => { getButton("See all settings").click(); });
+  expect(document.querySelector("nav") && document.querySelector("#general"), "all settings are one click away");
+  expectEqual(document.activeElement?.id, "general", "focus moves to the settings");
+  expectEqual(window.location.search, "", "the popup finds this tab as the settings page");
+
+  expect(settingsWriteCount >= 11, "Options interactions should persist through the settings controller");
 } finally {
   if (root) {
     await act(async () => { root?.unmount(); });

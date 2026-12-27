@@ -1,4 +1,4 @@
-# Ehinium Universal Converter
+# ehinium Universal Converter
 
 <p align="center">
   <img src="https://imgur.com/SF6JmXK.png" alt="Preview" width="60%">
@@ -27,7 +27,7 @@
 
 ## Overview
 
-Ehinium Universal Converter is a browser extension that detects supported currencies and measurement units on websites and displays their converted values inline.
+ehinium Universal Converter is a browser extension that detects supported currencies and measurement units on websites and displays their converted values inline.
 
 It is designed to stay lightweight, readable, and unobtrusive while supporting real-world pages with dynamic content, complex price layouts, and light or dark themes.
 
@@ -36,8 +36,11 @@ It is designed to stay lightweight, readable, and unobtrusive while supporting r
 - **Automatic inline conversion** for supported fiat currencies
 - **Measurement conversion** for common units
 - **Manual converter** inside the extension popup
-- **Currency, Units, and Everything modes**
-- **Per-site controls** for enabling or disabling conversion
+- **Choice of what to convert**: currencies, units, or both
+- **Per-site controls** for enabling or disabling conversion, and for the currency a site's `$` or `kr` stands for
+- **Favorite currencies** on top of every currency list
+- **Exact, rounded, or short prices** on pages, with the exact price in the tooltip and in copied text
+- **English and Persian interface**, following the browser language, with a right-to-left layout and the Vazirmatn font for Persian
 - **Website whitelist and blacklist**
 - **System, light, and dark themes**
 - **Keyboard-accessible controls**
@@ -54,19 +57,21 @@ The extension includes two dedicated surfaces:
 
 A compact browser popup for frequent actions:
 
-- Enable or disable conversion
-- Select the target currency
-- Change the conversion mode
-- Convert a value manually
-- Control conversion for the current website
-- Review exchange-rate status
+- Switch the target currency: press the currency, or start typing a code or name
+- Turn conversion on or off for the current website, and see why it is off
+- Set which currency the prices of the current website are in, when it is not detected correctly
+- Turn conversion off on all websites
+- Convert a value manually and copy the result
+- See the age of the exchange rates, and try again when they could not be loaded
 
 ### Settings
 
+A new installation opens a short setup with US dollars and the metric system preselected.
+
 A full settings page with sections for:
 
-- General preferences
-- Currency configuration
+- General preferences, including what to convert
+- Currency configuration, including favorites and the price format
 - Unit configuration
 - Website rules
 - Appearance
@@ -97,7 +102,7 @@ Global currencies use this fallback strategy:
 1. **Frankfurter API** as the primary provider
 2. **Fawaz Ahmed Currency API** as the fallback provider
 
-Iranian market conversions use the **Ehinium rates API** as an independent
+Iranian market conversions use the **ehinium rates API** as an independent
 USD/IRT bridge. Global conversion remains available if the Iranian bridge is
 unavailable, and a cached Iranian rate may remain temporarily usable when a
 refresh fails. Direct IRT ↔ IRR conversion uses the fixed local relationship
@@ -108,7 +113,7 @@ and does not make a live provider request.
 - IRT (Iranian Toman) is the selectable Iranian output currency.
 - IRR remains accepted as input, including Rial, Rials, ریال, and supported decorated forms.
 - Toman inputs include IRT, TMN, Toman, تومان, and supported decorated forms.
-- Iranian output uses grouped Latin digits with the code after the amount, for example `20,000,000 IRT`.
+- Iranian output uses grouped Latin digits with the code after the amount, for example `20,000,000 IRT`, or `20,000,000 تومان` in the Persian interface.
 
 Supported flows include:
 
@@ -286,6 +291,8 @@ This project is licensed under the [Elastic License 2.0](LICENSE).
 You may use, copy, modify, and redistribute the software under the license terms. You may not provide the software to third parties as a hosted or managed service, and you may not remove or bypass protected licensing functionality.
 
 This project is **source-available**, not OSI-approved open-source software.
+
+The bundled [Vazirmatn](https://github.com/rastikerdar/vazirmatn) font has its own license, the [SIL Open Font License 1.1](public/fonts/OFL.txt).
 
 Development-only browser performance comparison and extension instrumentation are documented in [docs/performance-audit.md](docs/performance-audit.md).
 

@@ -1,18 +1,19 @@
 import type { RefObject } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { Card } from "../../components/ui/card";
-import { Field, FieldDescription, FieldLabel } from "../../components/ui/field";
 import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
 import type { ManualConversionResult } from "../../services/selectedTextConverter";
 import type { ManualFeedback } from "../../settings/manualFeedback";
+import { t } from "../../i18n";
 import { cn } from "../../lib/utils";
+import { keepSignsInPlace } from "../../utils/displayFormatting";
 
 type ManualConversionPanelProps = {
-  disabled: boolean;
   input: string;
   result: ManualConversionResult | null;
-  feedback: ManualFeedback | null;
+  feedback: ManualFeedback;
+  unitExample: string;
   isConverting: boolean;
   copyLabel: string;
   inputRef: RefObject<HTMLInputElement | null>;
@@ -23,10 +24,10 @@ type ManualConversionPanelProps = {
 };
 
 export function ManualConversionPanel({
-  disabled,
   input,
   result,
   feedback,
+  unitExample,
   isConverting,
   copyLabel,
   inputRef,
@@ -36,67 +37,44 @@ export function ManualConversionPanel({
   onCopy,
 }: ManualConversionPanelProps) {
   return (
-    <section aria-labelledby="manual-conversion-title">
-      <Field className="gap-3">
-        <div className="grid gap-1">
-          <h2>
-            <FieldLabel id="manual-conversion-title" htmlFor="manual-conversion-input" className="text-[13px] leading-5">
-              Manual conversion
-            </FieldLabel>
-          </h2>
-          <FieldDescription className="text-xs leading-4">
-            Convert one value without visiting a page.
-          </FieldDescription>
+    <section aria-label={t("convertValue")} className="grid gap-2">
+      <Label htmlFor="manual-conversion-input">{t("convertValue")}</Label>
+      <Input
+        ref={inputRef}
+        id="manual-conversion-input"
+        className="text-sm"
+        // "100 EUR" would read "EUR 100" in a right-to-left field.
+        dir={input ? "auto" : undefined}
+        value={input}
+        autoComplete="off"
+        spellCheck={false}
+        aria-invalid={feedback.invalid}
+        aria-describedby="manual-conversion-state"
+        placeholder={t("valueExample", unitExample)}
+        onChange={(event) => onInputChange(event.target.value)}
+        onBlur={(event) => onBlur(event.target.value)}
+        onPaste={onPaste}
+      />
+      {/* Fixed minimum height: the popup must not resize while a value is typed. */}
+      <div className="flex min-h-9 items-center justify-between gap-3">
+        <div id="manual-conversion-state" aria-live="polite" className={cn("min-w-0", !result && "self-start")}>
+          {result ? (
+            <output dir="auto" className="text-xl leading-7 font-semibold tabular-nums [overflow-wrap:anywhere]">
+              {keepSignsInPlace(result.converted)}
+            </output>
+          ) : (
+            <p className={cn("text-[0.8125rem] leading-5 text-muted-foreground", feedback.tone === "error" && !isConverting && "text-destructive")}>
+              {isConverting ? t("converting") : feedback.message}
+            </p>
+          )}
         </div>
-        <Input
-          ref={inputRef}
-          id="manual-conversion-input"
-          value={input}
-          disabled={disabled}
-          aria-invalid={Boolean(feedback?.invalid)}
-          aria-describedby="manual-conversion-state"
-          placeholder="Enter 100 EUR or 180 cm"
-          onChange={(event) => onInputChange(event.target.value)}
-          onBlur={(event) => onBlur(event.target.value)}
-          onPaste={onPaste}
-        />
-        <div id="manual-conversion-state" aria-live="polite">
-        {disabled ? (
-          <p className="text-xs leading-4 text-muted-foreground">
-            Enable conversions to use this tool.
-          </p>
-        ) : isConverting ? (
-          <p className="text-xs leading-4 text-muted-foreground">Converting…</p>
-        ) : result ? (
-          <Card className="flex items-center gap-3 p-2.5">
-              <div className="min-w-0 flex-1">
-                <p className="manual-source truncate text-xs leading-4 text-muted-foreground">
-                  {result.source}
-                </p>
-                <output
-                  className="manual-converted block truncate text-sm font-semibold leading-5 text-foreground"
-                  htmlFor="manual-conversion-input"
-                >
-                  {result.converted}
-                </output>
-              </div>
-              <Button type="button" variant="ghost" size="sm" className="h-8 px-2" onClick={onCopy}>
-                {copyLabel === "Copied" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                {copyLabel}
-              </Button>
-          </Card>
-        ) : feedback ? (
-          <p
-            className={cn(
-              "text-xs leading-4 text-muted-foreground",
-              feedback.tone === "error" && "text-destructive"
-            )}
-          >
-            {feedback.message}
-          </p>
+        {result ? (
+          <Button type="button" variant="outline" size="sm" aria-live="polite" onClick={onCopy}>
+            {copyLabel === t("copied") ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            {copyLabel}
+          </Button>
         ) : null}
-        </div>
-      </Field>
+      </div>
     </section>
   );
 }

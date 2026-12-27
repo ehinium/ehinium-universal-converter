@@ -61,13 +61,13 @@ export function shadowHostOf(node: Node): Element | null {
 }
 
 /** The parent element, or the shadow host for an element at the top of a shadow root. */
-export function composedParent(element: Element): Element | null {
+export function composedParent(element: Node): Element | null {
   return element.parentElement ?? (element.parentNode ? shadowHostOf(element.parentNode) : null);
 }
 
-/** `ancestor.contains(node)` across shadow boundaries. */
+/** `ancestor.contains(node)` across shadow boundaries and slots. */
 export function containsComposed(ancestor: Node, node: Node): boolean {
-  for (let current: Node | null = node; current; current = current.parentNode ?? shadowHostOf(current)) {
+  for (let current: Node | null = node; current; current = (current as Element).assignedSlot ?? current.parentNode ?? shadowHostOf(current)) {
     if (current === ancestor) return true;
   }
   return false;

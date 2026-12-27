@@ -5,6 +5,7 @@
 //     [--mode everything|currencies|units] [--wait 8000] [--scrolls 3] [--headed]
 //     [--locale en-US] [--click "<css selector>"]...
 import { chromium, type BrowserContext } from "playwright";
+import { closeSetupTab } from "./close-setup-tab";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -55,6 +56,7 @@ function parseArgs(argv: string[]): Options {
 async function configureExtension(context: BrowserContext, options: Options): Promise<void> {
   let worker = context.serviceWorkers()[0];
   if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 15000 });
+  await closeSetupTab(context);
   await worker.evaluate(async (settings) => {
     await chrome.storage.sync.set({ "euc-settings": settings });
   }, {

@@ -2,7 +2,7 @@
 
 ## Summary
 
-Ehinium Universal Converter does not use analytics, telemetry, remote code execution, `eval`, or dynamic script injection. Exchange-rate requests are limited to the declared provider domains.
+ehinium Universal Converter does not use analytics, telemetry, remote code execution, `eval`, or dynamic script injection. Exchange-rate requests are limited to the declared provider domains.
 
 The content script uses `<all_urls>` matches so automatic conversions can run on normal webpages without requiring the user to click the extension first. Chrome does not inject content scripts into `chrome://`, `edge://`, extension pages, or blocked Chrome Web Store pages. The manifest also excludes Chrome Web Store URL patterns explicitly.
 

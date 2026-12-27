@@ -3,8 +3,8 @@ import {
   fiatCurrencies,
   selectableTargetCurrencies,
 } from "../data/currencies";
-import { defaultSettings } from "../utils/defaultSettings";
-import { getSettings, normalizeSettings } from "./settings";
+import { defaultSettings, firstRunSettings } from "../utils/defaultSettings";
+import { getSettings, normalizeSettings, saveInitialSettings } from "./settings";
 
 function expectEqual<T>(actual: T, expected: T, description: string): void {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -25,18 +25,33 @@ function expectDefaults(
   );
 }
 
+let stored: Record<string, unknown> = {};
 Object.defineProperty(globalThis, "chrome", {
   configurable: true,
   value: {
     storage: {
       sync: {
-        get: async () => ({}),
+        get: async () => stored,
+        set: async (values: Record<string, unknown>) => {
+          stored = values;
+        },
       },
     },
   },
 });
 
 expectEqual(await getSettings(), defaultSettings, "empty storage defaults");
+expectEqual(defaultSettings.unitSystem, "auto", "an update keeps the units of people who never saved settings");
+
+expectEqual(await saveInitialSettings(firstRunSettings), true, "a new install stores its settings");
+expectEqual(
+  await getSettings(),
+  { ...defaultSettings, targetCurrency: "USD", unitSystem: "metric" },
+  "a new install starts with US dollars and the metric system"
+);
+stored = { "euc-settings": { targetCurrency: "EUR" } };
+expectEqual(await saveInitialSettings(firstRunSettings), false, "synced settings are kept");
+expectEqual((await getSettings()).targetCurrency, "EUR", "synced settings are not overwritten");
 
 expectEqual(
   normalizeSettings({ enabled: false, targetCurrency: "usd" }),
@@ -141,6 +156,31 @@ const validSettings: UserSettings = {
   targetTemperatureUnit: "f",
   whitelist: ["amazon.com"],
   blacklist: ["example.com"],
+  favoriteCurrencies: ["IRT", "EUR"],
+  siteCurrencies: { "shop.ca": "CAD" },
+  numberFormat: "short",
 };
 
 expectDefaults(validSettings, "valid settings preserved");
+
+expectEqual(
+  normalizeSettings({ blacklist: ["https://shop.example.com/products", "www.amazon.com", "not a site"] }).blacklist,
+  ["shop.example.com", "www.amazon.com", "not a site"],
+  "pasted addresses stored by earlier versions"
+);
+
+expectEqual(
+  normalizeSettings({ blacklist: ["https://amazon.com/", "amazon.com"] }).blacklist,
+  ["amazon.com"],
+  "a pasted address and its site count once"
+);
+
+expectEqual(
+  normalizeSettings({
+    favoriteCurrencies: ["EUR", "NOPE", 4, "EUR", "IRT"],
+    siteCurrencies: { "shop.ca": "CAD", "shop.test": "NOPE", "other.test": 4 },
+    numberFormat: "tiny",
+  }),
+  { ...defaultSettings, favoriteCurrencies: ["EUR", "IRT"], siteCurrencies: { "shop.ca": "CAD" } },
+  "unknown currencies and formats are dropped"
+);

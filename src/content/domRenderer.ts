@@ -3,6 +3,7 @@ import {
   type CurrencyMatch,
 } from "../utils/currencyParser";
 import {
+  formatBadgeCurrency,
   formatConvertedCurrency,
   formatConvertedUnit,
   formatSourceCurrency,
@@ -12,6 +13,7 @@ import type {
   BadgeStyle,
   BadgeVisibility,
   ConverterMode,
+  NumberFormat,
   TargetLengthUnit,
   TargetTemperatureUnit,
   TargetWeightUnit,
@@ -22,8 +24,9 @@ import { parseUnits, unitMatchAmounts } from "../utils/unitParser";
 import type { UnitCode, UnitMatch } from "../utils/unitTypes";
 import {
   applyBadgeColorContext,
-  badgeExists,
   createBadge,
+  findBadge,
+  getPriceContainer,
   insertBadgeAfter,
   insertBadgeAfterTextNode,
   isBadgeAfterTextNode,
@@ -36,6 +39,15 @@ import {
   type BadgeKey,
   type UnitBadgeKey,
 } from "./badgeManager";
+import {
+  clearBadgeSources,
+  describeSource,
+  findOutdatedBadges,
+  getBadgeSource,
+  isStillStated,
+  recordBadgeSource,
+  type ConversionSource,
+} from "./badgeSources";
 import { debugLog } from "./debug";
 import { isInsideExcludedContent } from "./domExclusions";
 import { SCREEN_READER_ONLY_SELECTOR } from "./domScanner";
@@ -43,6 +55,7 @@ import { escapeClippedBadge, isBadgeClipped, type BadgeSource } from "./badgePla
 import { rememberHiddenContent } from "./revealWatcher";
 import { getKnownShadowRoots } from "./shadowRoots";
 import {
+  groupedPriceAround,
   detectGroupedPricesForTextNodes,
   detectGroupedPricesInRoots,
 } from "./groupedPriceDetector";
@@ -77,6 +90,7 @@ import {
 import { reconcileBadgeHosts } from "./badgeHost";
 import {
   clearBadgeHostRegistry,
+  reconcileRemovedBadgeHosts,
   registerStandaloneBadgeHost,
 } from "./badgeHostRegistry";
 import { incrementPerfCounter, measureSync } from "./perfDiagnostics";
@@ -103,6 +117,7 @@ export type RenderConversionOptions = {
   targetLengthUnit: TargetLengthUnit;
   targetWeightUnit: TargetWeightUnit;
   targetTemperatureUnit: TargetTemperatureUnit;
+  numberFormat?: NumberFormat;
   convertAmount: (match: CurrencyMatch) => number | null;
   scanRoots?: readonly Node[];
   currencyDomMatches?: readonly CurrencyDomMatch[];
@@ -143,9 +158,10 @@ function registerHoverConversion(
   identity: string,
   content: string,
   details: Omit<Parameters<typeof debugLog>[0], "type">,
+  source: ConversionSource,
   combine = false
 ): boolean {
-  if (!registerHoverConversionTarget(anchor, content, identity, combine)) {
+  if (!registerHoverConversionTarget(anchor, content, identity, combine, { node: source.nodes[0]?.node, element: source.element, isCurrent: () => isStillStated(source) })) {
     debugLog({
       type: "skip:hover-duplicate",
       ...details,
@@ -501,6 +517,27 @@ class PlacementBatch {
     this.pending.push(entry);
   }
 
+  hasPending(node: Text): boolean {
+    return this.latestByNode.get(node) !== this.placedByNode.get(node);
+  }
+
+  /** A badge from an earlier pass: it follows the ones before it in its text, and the next one follows it. */
+  keep(node: Text, badge: HTMLElement): void {
+    const previous = this.placedByNode.get(node);
+    if (previous && previous !== badge && previous.parentNode === badge.parentNode &&
+        previous.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_PRECEDING) previous.after(badge);
+    // The page split the text: a price after the split gets its badge before this one.
+    if (!previous && badge.parentNode === node.parentNode) {
+      for (let next = node.nextSibling; next && next !== badge; next = next.nextSibling) {
+        if (!(next instanceof Text) || !/\p{Nd}/u.test(next.data)) continue;
+        node.after(badge);
+        break;
+      }
+    }
+    this.latestByNode.set(node, badge);
+    this.placedByNode.set(node, badge);
+  }
+
   settle(): void {
     const pending = this.pending;
     if (pending.length === 0) return;
@@ -538,6 +575,46 @@ class PlacementBatch {
   }
 }
 
+/**
+ * Removes the badges of measurements that the page has replaced, and returns
+ * the other texts that relied on one of them: equal measurements share a badge.
+ */
+function dropReplacedUnitBadges(scanned: ReadonlySet<Text>): Text[] {
+  const dropped = new Map<HTMLElement, Set<string>>();
+  for (const { badge, element, value } of findOutdatedBadges()) {
+    if (!("raw" in value)) continue;
+    removeBadges(badge);
+    const container = getPriceContainer(element);
+    dropped.set(container, (dropped.get(container) ?? new Set()).add(value.raw));
+  }
+
+  const relying: Text[] = [];
+  for (const [container, raws] of dropped) {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode as Text;
+      if (!scanned.has(text) && parseUnits(text.data).some((match) => raws.has(match.raw))) relying.push(text);
+    }
+  }
+  return relying;
+}
+
+function isUnitBadge(node: Node | null): node is HTMLElement {
+  return node instanceof HTMLElement && "raw" in (getBadgeSource(node)?.value ?? {});
+}
+
+/** Recorded with the element that holds the whole price. */
+function describePriceSource({ sourceNodes, sourceElement, currencyMarker, match }: CurrencyDomMatch): ConversionSource {
+  let element = sourceElement;
+  const parts = currencyMarker ? [...sourceNodes, currencyMarker] : sourceNodes;
+  while (element.parentElement && !parts.every((part) => element.contains(part))) element = element.parentElement;
+  return describeSource(
+    groupedPriceAround(element)?.anchor ?? element,
+    { currency: match.currency, amount: match.amount },
+    sourceNodes
+  );
+}
+
 function renderUnitConversions(
   textNodes: readonly Text[],
   options: Pick<
@@ -554,18 +631,20 @@ function renderUnitConversions(
   // Parse everything and check every anchor before the first badge goes in:
   // a layout read after an insertion forces a new synchronous layout of the page.
   const work: { node: Text; anchor: HTMLElement; matches: UnitMatch[] }[] = [];
-  for (const node of textNodes) {
+  const collect = (node: Text) => {
     if (shouldSkipUnitNode(node)) {
-      continue;
+      return;
     }
     const text = node.textContent;
     const anchor = node.parentElement;
     if (!text || !anchor) {
-      continue;
+      return;
     }
     const matches = parseUnits(text);
     if (matches.length > 0) work.push({ node, anchor, matches });
-  }
+  };
+  textNodes.forEach(collect);
+  dropReplacedUnitBadges(new Set(textNodes)).forEach(collect);
   const safeAnchors = new Map<HTMLElement, boolean>();
   if (options.badgeVisibility === "always") {
     for (const { anchor } of work) {
@@ -574,7 +653,7 @@ function renderUnitConversions(
   }
 
   const placements = new PlacementBatch();
-  // A pending badge counts as present for `badgeExists` only once it is placed.
+  // A pending badge counts as present for `findBadge` only once it is placed.
   const pendingKeys = new Set<string>();
   for (const { node, anchor, matches } of work) {
     if (options.badgeVisibility === "always" && !safeAnchors.get(anchor)) {
@@ -666,7 +745,7 @@ function renderUnitConversions(
               amount: match.amount,
               formatted: formattedAmount,
               text: match.raw,
-            }
+            }, describeSource(anchor, { raw: match.raw }, [node])
           )
         ) {
           renderedCount++;
@@ -679,7 +758,16 @@ function renderUnitConversions(
         placements.settle();
         pendingKeys.clear();
       }
-      if (badgeExists(anchor, badgeKey)) {
+      const existing = findBadge(anchor, badgeKey);
+      if (existing) {
+        // Later badges of the same text follow it.
+        if (getBadgeSource(existing)?.nodes[0]?.node === node) {
+          if (placements.hasPending(node)) {
+            placements.settle();
+            pendingKeys.clear();
+          }
+          placements.keep(node, existing);
+        }
         debugLog({
           type: "skip:unit-duplicate",
           sourceUnit: match.unit,
@@ -707,7 +795,7 @@ function renderUnitConversions(
             amount: match.amount,
             formatted: formattedAmount,
             text: match.raw,
-          }, true)) {
+          }, describeSource(anchor, { raw: match.raw }, [node]), true)) {
             renderedCount++;
           }
           return;
@@ -722,6 +810,8 @@ function renderUnitConversions(
           `unit|${serializedKey}`,
           anchor
         );
+        // The registry may have kept an equal badge instead of this one.
+        if (badge.isConnected) recordBadgeSource(badge, describeSource(anchor, { raw: match.raw }, [node]));
 
         debugLog({
           type: "render:unit-badge",
@@ -757,6 +847,7 @@ function renderConversionsPass(
   }
 
   reconcileBadgeHosts(document);
+  reconcileRemovedBadgeHosts();
 
   const nodes = [...new Set(textNodes)];
   let renderedCount = 0;
@@ -835,6 +926,19 @@ function renderConversionsPass(
       placements.settle();
       pendingSources.clear();
     };
+    const keepBadge = (candidate: CurrencyDomMatch, badge: HTMLElement) => {
+      // Equal prices of one element share a badge: it stays with the text it converts.
+      const source = getBadgeSource(badge);
+      const ownText = source?.nodes[0]?.node;
+      if (source && ownText && !candidate.sourceNodes.includes(ownText) &&
+          source.element.contains(ownText) && isStillStated(source)) return;
+      recordBadgeSource(badge, describePriceSource(candidate));
+      if (candidate.scanKind !== "direct") return;
+      if (placements.hasPending(candidate.sourceNodes[0])) settlePlacements();
+      placements.keep(candidate.sourceNodes[0], badge);
+      // Measurements of the same text come after its prices.
+      for (let before; isUnitBadge(before = badge.previousSibling);) badge.after(before);
+    };
     // Layout reads for every candidate happen before the first badge goes in:
     // a read after an insertion forces a new synchronous layout of the page.
     // Badges live in shadow roots and add no text, so the answers are unchanged.
@@ -895,6 +999,7 @@ function renderConversionsPass(
             false
           );
         }
+        keepBadge(candidate, canonicalBadge);
         registerBadgeVisibility(canonicalBadge, candidate.sourceElement, anchor);
         debugLog({
           type: "skip:duplicate",
@@ -910,6 +1015,8 @@ function renderConversionsPass(
       if (duplicateDecision.duplicate) {
         if (duplicateDecision.existingBadge?.isConnected) {
           registerCanonicalVisualSource(priceCandidate, duplicateDecision.existingBadge);
+          keepBadge(candidate, duplicateDecision.existingBadge);
+          registerBadgeVisibility(duplicateDecision.existingBadge, candidate.sourceElement, anchor);
         }
         debugLog({
           type: "skip:duplicate",
@@ -985,7 +1092,7 @@ function renderConversionsPass(
               amount: match.amount,
               formatted: formattedAmount,
               text: match.raw,
-            }
+            }, describePriceSource(candidate)
           )
         ) {
           renderedCount++;
@@ -995,9 +1102,10 @@ function renderConversionsPass(
 
       const badgeKey = getBadgeKey(match, options.targetCurrency);
       const badge = createBadge(
-        formattedAmount,
+        formatBadgeCurrency(convertedAmount, options.targetCurrency, options.numberFormat),
         formattedTooltip,
-        options.badgeStyle
+        options.badgeStyle,
+        formattedAmount
       );
 
       markBadge(badge, badgeKey);
@@ -1011,7 +1119,7 @@ function renderConversionsPass(
             amount: match.amount,
             formatted: formattedAmount,
             text: match.raw,
-          }, true)) {
+          }, describePriceSource(candidate), true)) {
             renderedCount++;
           }
           return;
@@ -1040,6 +1148,7 @@ function renderConversionsPass(
         // fragments while their validated rendering anchor is visible.
         registerBadgeVisibility(badge, anchor, anchor);
         registerCanonicalVisualSource(priceCandidate, badge);
+        recordBadgeSource(badge, describePriceSource(candidate));
 
         debugLog({
           type: "render:badge",
@@ -1079,6 +1188,7 @@ export function resetRenderedConversions(root: ParentNode): void {
   if (root === document) {
     for (const shadowRoot of getKnownShadowRoots()) removeBadges(shadowRoot);
     clearBadgeHostRegistry();
+    clearBadgeSources();
   }
   clearHoverTargets();
 }

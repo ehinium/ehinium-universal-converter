@@ -1,152 +1,48 @@
 import type { ReactNode } from "react";
-import {
-  Camera,
-  Code2,
-  ExternalLink,
-  Mail,
-  Send,
-  ShieldCheck,
-} from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from "../../components/ui/card";
+import { t } from "../../i18n";
 import { OptionsSection } from "./OptionsSection";
 import { SettingsGroup } from "./SettingsGroup";
-import { SettingsRow, settingsRowLabelClassName } from "./SettingsRow";
-import { settingsControlWidths } from "./settings-control-widths";
+import { SettingsRow } from "./SettingsRow";
 
-type AboutLinkProps = {
-  href: string;
-  icon: ReactNode;
-  label: string;
-  value: string;
-  external?: boolean;
-};
-
-function AboutLink({ href, icon, label, value, external = true }: AboutLinkProps) {
+function AboutLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <a
       href={href}
-      aria-label={`${label}: ${value}`}
-      className="group flex min-w-0 items-center gap-3 rounded-lg border bg-background p-3 text-left transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-      target={external ? "_blank" : undefined}
-      rel={external ? "noreferrer noopener" : undefined}
+      className="rounded-sm underline underline-offset-4 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      target={href.startsWith("mailto:") ? undefined : "_blank"}
+      rel="noreferrer noopener"
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground group-hover:text-foreground [&_svg]:size-4">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-xs text-muted-foreground">{label}</span>
-        <span className="block break-words text-sm font-medium text-foreground">{value}</span>
-      </span>
-      {external ? <ExternalLink aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" /> : null}
+      {children}
+      {href.startsWith("mailto:") ? null : <span className="sr-only"> {t("opensNewTab")}</span>}
     </a>
   );
 }
 
-function getExtensionVersion(): string {
-  try {
-    return chrome.runtime.getManifest().version;
-  } catch {
-    return "0.2.1";
-  }
-}
-
 export function AboutSection() {
   return (
-    <OptionsSection
-      id="about"
-      title="About"
-      description="Version and service information for Ehinium Universal Converter."
-    >
-      <div className="grid gap-5">
-        <div className="grid gap-3">
-          <h3 className={settingsRowLabelClassName}>Product information</h3>
-          <SettingsGroup>
-            <SettingsRow label="Extension" controlClassName={settingsControlWidths.wide}>
-              <p className="text-[13px] text-foreground">Ehinium Universal Converter</p>
-            </SettingsRow>
-            <SettingsRow label="Version" controlClassName={settingsControlWidths.wide}>
-              <p className="text-[13px] tabular-nums text-foreground">{getExtensionVersion()}</p>
-            </SettingsRow>
-            <SettingsRow label="Exchange-rate providers" controlClassName={settingsControlWidths.wide}>
-              <p className="text-[13px] leading-5 text-foreground">
-                Frankfurter with Fawaz fallback
-              </p>
-            </SettingsRow>
-          </SettingsGroup>
-        </div>
-
-        <Card>
-          <CardContent className="grid gap-5">
-            <div className="flex min-w-0 items-center gap-3">
-              <div
-                aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-foreground"
-              >
-                ER
-              </div>
-              <div className="min-w-0">
-                <p className={settingsRowLabelClassName}>Ehsan Rabipour</p>
-                <p className="mt-0.5 text-sm leading-5 text-muted-foreground">
-                  Creator
-                </p>
-              </div>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <AboutLink
-                href="mailto:hello@ehsanrp.com"
-                icon={<Mail aria-hidden="true" />}
-                label="Email"
-                value="hello@ehsanrp.com"
-                external={false}
-              />
-              <AboutLink
-                href="https://t.me/ehinium"
-                icon={<Send aria-hidden="true" />}
-                label="Telegram"
-                value="@ehinium"
-              />
-              <AboutLink
-                href="https://x.com/ehinium"
-                icon={<span aria-hidden="true" className="text-xs font-semibold">X</span>}
-                label="X"
-                value="@ehinium"
-              />
-              <AboutLink
-                href="https://instagram.com/ehinium"
-                icon={<Camera aria-hidden="true" />}
-                label="Instagram"
-                value="@ehinium"
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <p className={settingsRowLabelClassName}>Project and legal</p>
-            <CardDescription>Source code, project details, and privacy information.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-2 sm:grid-cols-2">
-            <AboutLink
-              href="https://github.com/ehinium/ehinium-universal-converter"
-              icon={<Code2 aria-hidden="true" />}
-              label="GitHub repository"
-              value="ehinium/ehinium-universal-converter"
-            />
-            <AboutLink
-              href="https://ehinium.github.io/ehinium-universal-converter/privacy.html"
-              icon={<ShieldCheck aria-hidden="true" />}
-              label="Privacy policy"
-              value="View privacy policy"
-            />
-          </CardContent>
-        </Card>
-      </div>
+    <OptionsSection id="about" title={t("about")}>
+      <SettingsGroup>
+        <SettingsRow label={t("version")}>
+          <p className="text-sm tabular-nums">{chrome.runtime.getManifest().version}</p>
+        </SettingsRow>
+        <SettingsRow label={t("rateSources")}>
+          <p className="text-sm leading-6">{t("rateSourcesText")}</p>
+        </SettingsRow>
+        <SettingsRow label={t("madeBy")}>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm leading-6">
+            <AboutLink href="mailto:hello@ehsanrp.com">{t("email")}</AboutLink>
+            <AboutLink href="https://t.me/ehinium">{t("telegram")}</AboutLink>
+            <AboutLink href="https://x.com/ehinium">X</AboutLink>
+            <AboutLink href="https://instagram.com/ehinium">{t("instagram")}</AboutLink>
+          </p>
+        </SettingsRow>
+        <SettingsRow label={t("project")}>
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm leading-6">
+            <AboutLink href="https://github.com/ehinium/ehinium-universal-converter">{t("sourceCode")}</AboutLink>
+            <AboutLink href="https://ehinium.github.io/ehinium-universal-converter/privacy.html">{t("privacyPolicy")}</AboutLink>
+          </p>
+        </SettingsRow>
+      </SettingsGroup>
     </OptionsSection>
   );
 }

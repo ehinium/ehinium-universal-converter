@@ -7,6 +7,7 @@ import {
   getBadgeHostReconciliationDiagnostics,
   reconcileAffectedBadgeHosts,
   reconcileAllBadgeHostRecords,
+  reconcileRemovedBadgeHosts,
   registerAuthoritativeBadgeHost,
 } from "./badgeHostRegistry";
 
@@ -82,6 +83,24 @@ reset();
   reconcileAllBadgeHostRecords();
   expect(!orphan.isConnected, "a keyed DOM host without a registry owner is removed");
   expectEqual(getBadgeHostCensusDiagnostic().totalOrphanHostCount, 0, "post-reconciliation census has no orphan hosts");
+}
+
+reset();
+{
+  // Nothing may lead to a badge that left the page: every record holds its whole source card in memory.
+  const card = document.createElement("div");
+  const badge = createBadge("$26.66", "109,00 PLN → $26.66");
+  card.append(badge);
+  document.body.append(card);
+  registerAuthoritativeBadgeHost({
+    sourceKey: "gone", badgeHost: badge, sourceElement: card, renderMode: "inline", creationReason: "Registry test",
+  });
+  reconcileAffectedBadgeHosts([{ type: "childList", target: card, addedNodes: [badge], removedNodes: [] } as unknown as MutationRecord]);
+  expectEqual(getBadgeHostReconciliationDiagnostics().length, 1, "a connected badge is diagnosed");
+  card.remove();
+  reconcileRemovedBadgeHosts();
+  expectEqual(getBadgeHostCensusDiagnostic().totalRegistryRecordCount, 0, "the record of a removed badge goes");
+  expectEqual(getBadgeHostReconciliationDiagnostics().length, 0, "and so does its diagnostic");
 }
 
 reset();

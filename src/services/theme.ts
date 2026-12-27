@@ -31,6 +31,15 @@ function hasSyncStorage(): boolean {
   }
 }
 
+/** public/theme.js reads this copy before the first paint. */
+function rememberForFirstPaint(preference: ThemePreference): void {
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+  } catch {
+    // Without the copy the page only starts in the system theme.
+  }
+}
+
 export async function getThemePreference(): Promise<ThemePreference> {
   if (!hasSyncStorage()) {
     return DEFAULT_THEME_PREFERENCE;
@@ -38,7 +47,9 @@ export async function getThemePreference(): Promise<ThemePreference> {
 
   try {
     const result = await chrome.storage.sync.get(THEME_STORAGE_KEY);
-    return normalizeThemePreference(result[THEME_STORAGE_KEY]);
+    const preference = normalizeThemePreference(result[THEME_STORAGE_KEY]);
+    rememberForFirstPaint(preference);
+    return preference;
   } catch {
     return DEFAULT_THEME_PREFERENCE;
   }
@@ -55,6 +66,7 @@ export async function saveThemePreference(
     await chrome.storage.sync.set({
       [THEME_STORAGE_KEY]: preference,
     });
+    rememberForFirstPaint(preference);
     return true;
   } catch {
     return false;

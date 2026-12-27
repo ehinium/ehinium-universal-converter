@@ -10,7 +10,9 @@ export type PingMessage = {
 
 export type ShowManualConversionMessage = {
   type: "SHOW_MANUAL_CONVERSION";
-  formatted: string;
+  message: string;
+  /** The converted value, or null when there is only a reason to show. */
+  copyValue: string | null;
 };
 
 export type SettingsChangedMessage = {

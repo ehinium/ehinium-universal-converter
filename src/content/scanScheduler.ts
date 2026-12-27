@@ -47,6 +47,8 @@ export function createScanScheduler({
   let rescanRequested = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pendingRequest: ScanRequest | null = null;
+  // A cancelled scan runs on until its rates arrive. By then the state above belongs to a newer scan.
+  let generation = 0;
 
   function getState() {
     return { scanScheduled, scanInProgress, rescanRequested };
@@ -94,6 +96,7 @@ export function createScanScheduler({
     }
 
     scanInProgress = true;
+    const startedIn = generation;
     const startedAt = now();
 
     debugLog({
@@ -108,7 +111,8 @@ export function createScanScheduler({
     } finally {
       const duration = Math.max(0, now() - startedAt);
 
-      scanInProgress = false;
+      const isCurrent = startedIn === generation;
+      if (isCurrent) scanInProgress = false;
       debugLog({
         type: "scan:end",
         reason: request.reason,
@@ -116,14 +120,14 @@ export function createScanScheduler({
         duration,
       });
 
-      if (rescanRequested && pendingRequest) {
+      if (isCurrent && rescanRequested && pendingRequest) {
         rescanRequested = false;
         debugLog({
           type: "scan:rescheduled",
           reason: "Follow-up scan requested",
         });
         await runPending();
-      } else {
+      } else if (isCurrent) {
         rescanRequested = false;
       }
     }
@@ -165,6 +169,7 @@ export function createScanScheduler({
   }
 
   function cancel(): void {
+    generation++;
     clearTimer();
     scanScheduled = false;
     scanInProgress = false;

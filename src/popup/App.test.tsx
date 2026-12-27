@@ -1,5 +1,4 @@
 import { Window } from "happy-dom";
-import { readFileSync } from "node:fs";
 import type { ComponentType } from "react";
 import type { Root } from "react-dom/client";
 import { createServer } from "vite";
@@ -21,6 +20,9 @@ const initialSettings: UserSettings = {
   targetTemperatureUnit: "auto",
   whitelist: [],
   blacklist: [],
+  favoriteCurrencies: [],
+  siteCurrencies: {},
+  numberFormat: "exact",
 };
 
 function cloneSettings(settings: UserSettings): UserSettings {
@@ -28,6 +30,8 @@ function cloneSettings(settings: UserSettings): UserSettings {
     ...settings,
     whitelist: [...settings.whitelist],
     blacklist: [...settings.blacklist],
+    favoriteCurrencies: [...settings.favoriteCurrencies],
+    siteCurrencies: { ...settings.siteCurrencies },
   };
 }
 
@@ -119,6 +123,9 @@ let storageReadCount = 0;
 let storageWriteCount = 0;
 let openOptionsPageCount = 0;
 let clipboardWriteCount = 0;
+let contentScriptAnswers = true;
+const reloadedTabs: number[] = [];
+const storageListeners = new Set<(changes: Record<string, { newValue?: unknown }>, area: string) => void>();
 let resolveFirstStorageRead!: () => void;
 const firstStorageReadGate = new Promise<void>((resolve) => {
   resolveFirstStorageRead = resolve;
@@ -146,15 +153,25 @@ const chromeStub = {
         storedSettings = cloneSettings(values[STORAGE_KEY]);
       },
     },
+    onChanged: {
+      addListener: (listener: (changes: Record<string, { newValue?: unknown }>, area: string) => void) =>
+        storageListeners.add(listener),
+      removeListener: (listener: (changes: Record<string, { newValue?: unknown }>, area: string) => void) =>
+        storageListeners.delete(listener),
+    },
   },
   tabs: {
     async query(): Promise<Array<{ id: number; url: string }>> {
       return [{ id: 7, url: "https://shop.example.com/product" }];
     },
+    async reload(tabId: number): Promise<void> {
+      reloadedTabs.push(tabId);
+    },
     async sendMessage(_tabId: number, message: { type?: string }): Promise<unknown> {
       if (message.type === "diagnostics:get-report") {
         return { ok: true, report: null };
       }
+      if (!contentScriptAnswers) throw new Error("Receiving end does not exist.");
       return undefined;
     },
   },
@@ -259,34 +276,30 @@ async function changeValue(
   });
 }
 
-async function chooseSelect(id: string, label: string, expectedOptionCount?: number, search?: string): Promise<void> {
-  const trigger = getElement<HTMLButtonElement>(`#${id}`);
+async function press(target: Element, key: string): Promise<boolean> {
+  const event = new browserWindow.KeyboardEvent("keydown", { bubbles: true, cancelable: true, key });
   await act(async () => {
-    trigger.dispatchEvent(new browserWindow.PointerEvent("pointerdown", {
-      bubbles: true,
-      button: 0,
-      pointerType: "mouse",
-    }) as unknown as PointerEvent);
+    target.dispatchEvent(event as unknown as KeyboardEvent);
   });
-  if (search !== undefined) {
-    await changeValue(getElement<HTMLInputElement>('input[aria-label="Search currencies"]'), search, "input");
-  }
-  const option = Array.from(document.querySelectorAll<HTMLElement>('[data-slot="select-item"]')).find(
-    (candidate) => candidate.textContent?.trim() === label
-  );
-  if (expectedOptionCount !== undefined) {
-    expectEqual(document.querySelectorAll('[data-slot="select-item"]:not([hidden])').length, expectedOptionCount, `${id} option count`);
-  }
-  expect(option, `Expected ${id} option ${label}`);
+  return event.defaultPrevented;
+}
+
+async function click(element: HTMLElement): Promise<void> {
   await act(async () => {
-    option.focus();
-    option.dispatchEvent(new browserWindow.KeyboardEvent("keydown", {
-      bubbles: true,
-      key: "Enter",
-      code: "Enter",
-    }) as unknown as KeyboardEvent);
+    element.focus();
+    element.click();
   });
 }
+
+function getButton(name: string): HTMLButtonElement {
+  const button = Array.from(document.querySelectorAll("button")).find(
+    (candidate) => candidate.textContent?.trim() === name
+  );
+  expect(button, `Expected button named ${name}`);
+  return button;
+}
+
+const searchSelector = 'input[role="combobox"]';
 
 const vite = await createServer({
   appType: "custom",
@@ -336,315 +349,162 @@ try {
     "settings load"
   );
 
-  const popupCss = readFileSync(new URL("./App.css", import.meta.url), "utf8");
-  const popupSource = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
-  const quickSettingsSource = readFileSync(new URL("./components/QuickSettings.tsx", import.meta.url), "utf8");
-  const manualPanelSource = readFileSync(new URL("./components/ManualConversionPanel.tsx", import.meta.url), "utf8");
-  const popupHeaderSource = readFileSync(new URL("./components/PopupHeader.tsx", import.meta.url), "utf8");
-  const switchRowSource = readFileSync(new URL("./components/SettingSwitchRow.tsx", import.meta.url), "utf8");
-  expect(
-    quickSettingsSource.includes('import { SegmentedControl } from "../../components/SegmentedControl"'),
-    "Popup should use the shared conversion-mode component"
-  );
-  expect(
-    !quickSettingsSource.includes('role="radiogroup"'),
-    "Popup should not duplicate segmented-control markup"
-  );
-  expect(quickSettingsSource.includes("SelectTrigger") && quickSettingsSource.includes("SelectContent"), "Popup currency uses the shared Radix Select");
-  expect(!quickSettingsSource.includes("NativeSelect"), "Popup has no native select usage");
-  expect(!/(?:SelectTrigger|Input)[^>]*className="[^"]*(?:h-|rounded-)/u.test(quickSettingsSource), "Popup controls must not override official geometry");
-  expect(quickSettingsSource.includes("collisionPadding={8}") && quickSettingsSource.includes("max-h-[min(20rem,var(--radix-select-content-available-height))]"), "Popup currency menu has a stable viewport-aware height cap");
-  expect(quickSettingsSource.includes("z-(--layer-dropdown)") && quickSettingsSource.includes("w-[var(--radix-select-trigger-width)]"), "Popup currency menu uses the semantic dropdown layer and trigger width");
-  expect(manualPanelSource.includes('<Card className="flex items-center gap-3 p-2.5">'), "Manual result uses the shared Card surface without a radius override");
-  expect(!/Card[^>]*className="[^"]*(?:rounded|shadow|ring|border)/u.test(manualPanelSource), "Manual result must not override official Card surface");
-  expect(popupHeaderSource.includes('className="h-8 px-2 text-xs"'), "Popup Settings action retains its compact approved geometry");
-  expect(!/<Switch[\s\S]*?className=/u.test(switchRowSource), "Popup switches must use official geometry");
-  expect(
-    /html,\s*[\r\n]+body,\s*[\r\n]+#root\s*\{[^}]*width:\s*440px;[^}]*min-width:\s*440px;[^}]*max-width:\s*440px;/u.test(
-      popupCss
-    ),
-    "Popup CSS should hard-code html/body/root to 440px"
-  );
-  expect(!popupCss.includes("780px"), "Popup CSS must not include options width");
-  expect(!popupCss.includes("max-width: 100vw"), "Popup CSS must not use viewport width");
-  expect(!popupCss.includes("@media (max-width"), "Popup CSS must not have responsive width breakpoints");
-  expect(
-    !/(?:min-|max-)?height\s*:\s*[^;]*(?:vh|%)/u.test(popupCss),
-    "Popup document and shell must not use viewport-relative or percentage heights"
-  );
-  expect(
-    !/\b(?:h-full|min-h-full|h-screen|max-h-screen)\b/u.test(popupSource),
-    "Popup shell must not use Tailwind viewport or percentage-height utilities"
-  );
-  expect(
-    !popupSource.includes("popup-scroll"),
-    "Outer popup shell must not be the legacy short scroll container"
-  );
-  expectEqual(
-    popupCss.match(/overflow-y\s*:/gu)?.length ?? 0,
-    1,
-    "popup vertical scroll region count"
-  );
-  expect(
-    /body\s*\{[^}]*overflow-y\s*:\s*auto/u.test(popupCss),
-    "Only the popup document body should provide vertical scrolling"
-  );
-  expect(
-    /\.popup-shell\s*\{[^}]*min-height\s*:\s*max-content[^}]*overflow\s*:\s*visible/u.test(popupCss),
-    "Popup shell should retain intrinsic height and visible overflow"
-  );
-  expect(
-    !/\b(?:absolute|fixed)\b/u.test(
-      popupSource.slice(
-        popupSource.indexOf("<main"),
-        popupSource.lastIndexOf("</main>")
-      )
-    ),
-    "Popup header and content should remain in normal document flow"
-  );
-
-  const popupShell = getElement<HTMLElement>("main.popup-shell");
-  const popupHeader = getElement<HTMLElement>("main.popup-shell > header");
-  const targetCurrencyInFlow = getElement<HTMLButtonElement>("#target-currency");
-  expect(
-    popupShell.firstElementChild === popupHeader,
-    "Popup header should be the first element in the shell's normal flow"
-  );
-  expect(
-    Boolean(
-      popupHeader.compareDocumentPosition(targetCurrencyInFlow) &
-        browserWindow.Node.DOCUMENT_POSITION_FOLLOWING
-    ),
-    "Popup content after the header should remain later in document flow"
-  );
-  expectEqual(
-    popupShell.lastElementChild?.tagName,
-    "FOOTER",
-    "popup footer flow position"
-  );
-  expect(popupShell.classList.contains("p-4"), "Popup should retain 16px outer padding");
-  expect(
-    !Array.from(popupShell.classList).some((className) => className.startsWith("gap-")),
-    "Popup shell should not add a second spacing layer around separators"
-  );
-  const popupContent = getElement<HTMLElement>(".popup-content");
-  expect(popupContent.classList.contains("gap-5"), "Major popup blocks should use a 20px rhythm");
-  const popupSeparators = Array.from(popupShell.querySelectorAll<HTMLElement>(":scope > [role='none']"));
-  expect(
-    popupSeparators.length >= 2 && popupSeparators.every((separator) => separator.classList.contains("my-4")),
-    "Popup separators should use consistent 16px vertical spacing"
-  );
-  const quickSettings = getElement<HTMLElement>('section[aria-label="Quick settings"]');
-  expect(quickSettings.classList.contains("gap-5"), "Quick settings fields should use the major spacing rhythm");
-  expect(
-    Array.from(quickSettings.children).every((field) => field.classList.contains("gap-2")),
-    "Popup labels and controls should use an 8px gap"
-  );
-  const manualSection = getElement<HTMLElement>('[aria-labelledby="manual-conversion-title"]');
-  expect(manualSection.querySelector('[data-slot="field"]')?.classList.contains("gap-3"), "Manual conversion groups should use a 12px gap");
-  expect(manualSection.querySelector('[data-slot="field"]')?.firstElementChild?.classList.contains("gap-1"), "Manual title and description should use a 4px gap");
-  expect(popupHeader.classList.contains("min-h-12"), "Popup header should retain its compact 48px minimum");
-  expectEqual(
-    popupHeader.querySelector("img")?.getAttribute("src"),
-    "/icons/icon-128.png",
-    "popup high-resolution icon source"
-  );
-
-  expectEqual(
-    Array.from(document.querySelectorAll("main section h2"), (heading) =>
-      heading.textContent?.trim()
-    ),
-    ["Manual conversion", "Development diagnostics"],
-    "popup section order"
-  );
-
-  expectEqual(
-    document.querySelector("h1")?.textContent?.trim(),
-    "Ehinium Universal Converter",
-    "popup product name"
-  );
-  expect(
-    document.querySelector("header")?.textContent?.includes("Active"),
-    "Popup header should expose active status"
-  );
-  expect(
-    document.querySelector(".diagnostics-panel"),
-    "Diagnostics panel should retain its compile-time-enabled popup placement"
-  );
-
-  const masterToggle = getElement<HTMLButtonElement>("#extension-enabled");
-  const masterLabels = masterToggle.labels;
-  expectEqual(masterToggle.type, "button", "master switch native button type");
-  expectEqual(masterToggle.getAttribute("role"), "switch", "master toggle role");
-  expect(masterLabels, "Master toggle should expose its associated label");
-  expectEqual(masterLabels.length, 1, "master toggle label association");
-  expect(
-    masterLabels[0]?.textContent?.includes("Enable converter"),
-    "Master toggle should have the visible accessible label"
-  );
-  expectEqual(masterToggle.disabled, false, "master toggle remains operable");
-
-  const labeledControlIds = [
-    "target-currency",
-    "manual-conversion-input",
-    "current-site-enabled",
-  ];
-
-  for (const id of labeledControlIds) {
-    const control = getElement<
-      HTMLButtonElement | HTMLInputElement | HTMLTextAreaElement
-    >(`#${id}`);
-    const labels = control.labels;
-    expect(labels, `#${id} should expose its associated labels`);
-    expect(labels.length > 0, `#${id} should use a native label association`);
+  expectEqual(document.querySelector("h1")?.textContent?.trim(), "ehinium Universal Converter", "popup product name");
+  expect(document.querySelector(".diagnostics-panel"), "Diagnostics panel keeps its compile-time-enabled place");
+  for (const id of ["conversion-mode", "extension-enabled", "badge-visibility", "unit-system", "whitelist-domains"]) {
+    expect(!document.querySelector(`#${id}`), `#${id} belongs to the settings page`);
   }
 
-  const conversionModeGroup = getElement<HTMLDivElement>('[data-slot="radio-group"][aria-labelledby="conversion-mode-label"]');
-  const conversionModeButtons = Array.from(
-    conversionModeGroup.querySelectorAll<HTMLInputElement>('[data-slot="radio-group-item"]')
+  // Current state
+  const currencyButton = (): HTMLButtonElement => getElement<HTMLButtonElement>("#target-currency");
+  const siteStatus = (): string => getElement("#site-status").textContent ?? "";
+  expectEqual(currencyButton().textContent, "Convert prices toEUREuro", "current target currency");
+  expect(getElement<HTMLButtonElement>("#current-site-enabled").labels[0]?.textContent?.includes("shop.example.com"), "site switch is named after the site");
+  expectEqual(siteStatus(), "Converting prices only", "site status names what is converted");
+
+  await click(getButton("Settings"));
+  expectEqual(openOptionsPageCount, 1, "Settings opens the settings page");
+
+  // Site switch: saves, keeps focus, stays usable
+  const siteSwitch = getElement<HTMLButtonElement>("#current-site-enabled");
+  await click(siteSwitch);
+  expectEqual(document.activeElement === siteSwitch && !siteSwitch.disabled, true, "site switch keeps focus while saving");
+  await waitFor(() => expectEqual(storedSettings.blacklist, ["shop.example.com"], "stored site rule"), "site switch off");
+  expectEqual(siteStatus(), "Off on this site", "blocked site status");
+  await click(siteSwitch);
+  await waitFor(() => expectEqual(storedSettings.blacklist, [], "removed site rule"), "site switch on");
+
+  // Everywhere switch
+  const globalButton = getButton("Turn off on all sites");
+  await click(globalButton);
+  await waitFor(() => expectEqual(storedSettings.enabled, false, "stored disabled state"), "turn off everywhere");
+  expectEqual(document.activeElement?.textContent, "Turn on", "the same button turns conversion back on");
+  expect(!document.querySelector("#current-site-enabled"), "no site switch while everything is off");
+  expect(
+    !currencyButton().disabled && !getElement<HTMLInputElement>("#manual-conversion-input").disabled,
+    "currency and manual conversion stay usable while pages are off"
   );
-  expect(conversionModeGroup.classList.contains("grid-cols-3"), "Conversion mode uses the shared connected segmented control");
-  expect(conversionModeGroup.classList.contains("bg-muted"), "Conversion mode uses neutral segmented background");
-  const [currencyOnlyMode, unitsOnlyMode, everythingMode] = conversionModeButtons;
+  await click(getButton("Turn on"));
+  await waitFor(() => expectEqual(storedSettings.enabled, true, "stored enabled state"), "turn on");
+
+  // Currency picker: open, search without accents, leave with Escape
+  await click(currencyButton());
+  expect(document.activeElement === getElement(searchSelector), "picker focuses its search field");
+  await changeValue(getElement<HTMLInputElement>(searchSelector), "zloty", "input");
   expectEqual(
-    Array.from(conversionModeGroup.querySelectorAll("label > span")).map((button) => button.textContent?.trim()),
-    ["Currency", "Units", "Everything"],
-    "shared conversion modes"
+    Array.from(document.querySelectorAll('[role="row"]'), (row) => row.textContent),
+    ["PLNPolish Złoty"],
+    "search ignores accents"
   );
-  expect(currencyOnlyMode && unitsOnlyMode && everythingMode, "Expected all three conversion modes");
-  expectEqual(currencyOnlyMode.dataset.state, "checked", "initial segmented mode");
-  expectEqual(unitsOnlyMode.dataset.state, "unchecked", "inactive units mode");
-  expectEqual(everythingMode.dataset.state, "unchecked", "inactive everything mode");
-  expect(conversionModeGroup.classList.contains("grid-cols-3"), "Segmented items share width equally");
-  expect(getElement<HTMLButtonElement>("#target-currency").classList.contains("data-[size=default]:h-9"), "Popup select uses the official default sizing");
-  expect(getElement<HTMLInputElement>("#manual-conversion-input").classList.contains("h-9"), "Popup input uses shared sizing");
+  await changeValue(getElement<HTMLInputElement>(searchSelector), "qqq", "input");
+  expect(document.body.textContent?.includes("No currency matches “qqq”"), "empty search result explains itself");
+  expectEqual(await press(getElement(searchSelector), "Escape"), true, "Escape closes the picker, not the popup");
+  expect(document.activeElement === currencyButton(), "focus returns to the currency button");
+  expectEqual(storedSettings.targetCurrency, "EUR", "leaving the picker changes nothing");
 
-  for (const movedControlId of [
-    "badge-style",
-    "badge-visibility",
-    "unit-system",
-    "length-target",
-    "weight-target",
-    "temperature-target",
-    "whitelist-domains",
-    "blacklist-domains",
-  ]) {
-    expect(
-      !document.querySelector(`#${movedControlId}`),
-      `#${movedControlId} should move out of the popup`
-    );
-  }
+  // Favorites: starred with the keyboard, the list stays open and the row stays where it is
+  const rows = (): Array<string | null> => Array.from(document.querySelectorAll('[role="row"]'), (row) => row.textContent);
+  const activeId = (): string => getElement(searchSelector).getAttribute("aria-activedescendant") ?? "";
+  await click(currencyButton());
+  const rowsBefore = rows();
+  await press(getElement(searchSelector), "ArrowDown");
+  await press(getElement(searchSelector), "ArrowRight");
+  const star = document.getElementById(activeId());
+  expectEqual(star?.getAttribute("aria-label"), "Favorite: USD", "the forward key moves to the star");
+  await press(getElement(searchSelector), "Enter");
+  await waitFor(() => expectEqual(storedSettings.favoriteCurrencies, ["USD"], "stored favorite"), "star with the keyboard");
+  expectEqual(star?.getAttribute("aria-pressed"), "true", "the star shows its state");
+  expectEqual(rows(), rowsBefore, "rows stay in place while the list is open");
+  await click(getElement('button[aria-label="Favorite: TRY"]'));
+  await waitFor(() => expectEqual(storedSettings.favoriteCurrencies, ["USD", "TRY"], "second favorite"), "star with the pointer");
+  expectEqual(storedSettings.targetCurrency, "EUR", "starring a currency does not choose it");
+  await press(getElement(searchSelector), "Escape");
+  await click(currencyButton());
+  expectEqual(
+    Array.from(document.querySelectorAll('[role="rowgroup"]'), (group) => group.getAttribute("aria-label")),
+    [null, "Favorites", "More currencies"],
+    "favorites replace the common currencies"
+  );
+  expectEqual(rows().slice(0, 3), ["EUREuro", "USDUnited States Dollar", "TRYTurkish Lira"], "favorites come right after the current currency");
+  await click(getElement('button[aria-label="Favorite: TRY"]'));
+  await waitFor(() => expectEqual(storedSettings.favoriteCurrencies, ["USD"], "removed favorite"), "unstar");
+  await click(getElement('button[aria-label="Favorite: TWD"]'));
+  await changeValue(getElement<HTMLInputElement>(searchSelector), "new", "input");
+  expect(rows()[0]?.startsWith("NZD") && activeId().endsWith("-NZD"), "the first result is highlighted, not the one just starred");
+  await press(getElement(searchSelector), "Escape");
 
-  expect(document.querySelector('[aria-label="Exchange rate status"]'), "Popup should expose compact rate status");
-  expect(!document.querySelector(".rate-status button"), "Popup should not add a new rate refresh action");
+  // The currency of the site
+  const siteCurrencyButton = (): HTMLButtonElement => getElement('button[aria-label^="Prices here are in"]');
+  expectEqual(siteCurrencyButton().textContent, "Automatic", "the currency is detected by default");
+  await click(siteCurrencyButton());
+  expect(document.body.textContent?.includes("For signs that several currencies share, such as $ or kr."), "the choice is explained");
+  expect(!document.querySelector('[aria-selected="true"]'), "no currency is marked while it is automatic");
+  await changeValue(getElement<HTMLInputElement>(searchSelector), "cad", "input");
+  await press(getElement(searchSelector), "Enter");
+  await waitFor(() => expectEqual(storedSettings.siteCurrencies, { "shop.example.com": "CAD" }, "stored site currency"), "site currency");
+  expectEqual(storedSettings.targetCurrency, "EUR", "the target currency stays");
+  expectEqual(siteCurrencyButton().textContent, "CAD", "the choice is shown");
+  expect(document.activeElement === siteCurrencyButton(), "focus returns to the site currency");
+  const currentSwitch = (): HTMLButtonElement => getElement("#current-site-enabled");
+  currentSwitch().focus();
+  await click(currentSwitch());
+  await click(currentSwitch());
+  expect(siteCurrencyButton() && document.activeElement === currentSwitch(), "the switch keeps focus when the site currency comes back");
+  await changeValue(getElement<HTMLInputElement>("#manual-conversion-input"), "20 $", "input");
+  await act(async () => { getElement("#manual-conversion-input").dispatchEvent(new browserWindow.FocusEvent("focusout", { bubbles: true }) as unknown as Event); });
+  await click(getButton("Reset"));
+  expectEqual(getElement<HTMLInputElement>("#manual-conversion-input").value, "20 CAD", "a price that only this currency explains stays converted");
+  const chooseCad = async (): Promise<void> => {
+    await click(siteCurrencyButton());
+    await changeValue(getElement<HTMLInputElement>(searchSelector), "cad", "input");
+    await press(getElement(searchSelector), "Enter");
+  };
+  await chooseCad();
+  await click(getButton("Reset"));
+  expectEqual(getElement<HTMLInputElement>("#manual-conversion-input").value, "20 CAD", "also when it was chosen a second time");
+  await chooseCad();
+  await changeValue(getElement<HTMLInputElement>("#manual-conversion-input"), "$20.00", "input");
+  await act(async () => { getElement("#manual-conversion-input").dispatchEvent(new browserWindow.FocusEvent("focusout", { bubbles: true }) as unknown as Event); });
+  expectEqual(getElement<HTMLInputElement>("#manual-conversion-input").value, "20 CAD", "a price of this site is typed in its currency");
+  siteCurrencyButton().focus();
+  await click(getButton("Reset"));
+  expectEqual(getElement<HTMLInputElement>("#manual-conversion-input").value, "$20.00", "the typed price is read again in the other currency");
+  await waitFor(() => expectEqual(storedSettings.siteCurrencies, {}, "no site currency"), "back to automatic");
+  expect(document.activeElement === siteCurrencyButton(), "focus stays next to the removed Reset button");
+  expect(!document.body.textContent?.includes("Reset"), "nothing to reset while it is automatic");
+  await changeValue(getElement<HTMLInputElement>("#manual-conversion-input"), "", "input");
+  networkRequestCount = 0;
 
-  const openSettingsButton = getElement<HTMLButtonElement>('[aria-label="Open settings"]');
-  expectEqual(openSettingsButton.type, "button", "open settings native button type");
-  expectEqual(openSettingsButton.title, "Open settings", "settings icon title");
-  expectEqual(openSettingsButton.textContent?.trim(), "Settings", "visible settings action label");
-  expectEqual(openSettingsButton.firstElementChild?.tagName, "SPAN", "settings label should precede icon");
-  expectEqual(openSettingsButton.lastElementChild?.tagName, "svg", "settings action icon position");
+  // Typing outside a field starts a search
+  await press(currencyButton(), "j");
+  expectEqual(getElement<HTMLInputElement>(searchSelector).value, "j", "typed letter starts the search");
+  await click(getElement<HTMLButtonElement>('button[aria-label="Back"]'));
+
+  // Changes made elsewhere show up here
   await act(async () => {
-    openSettingsButton.click();
+    storedSettings = { ...storedSettings, targetCurrency: "SEK", blacklist: ["example.com"] };
+    storageListeners.forEach((listener) => listener({ [STORAGE_KEY]: { newValue: storedSettings } }, "sync"));
   });
-  expectEqual(openOptionsPageCount, 1, "Open settings should call chrome.runtime.openOptionsPage");
-
-  type NativeControl =
-    | HTMLButtonElement
-    | HTMLInputElement
-    | HTMLSelectElement
-    | HTMLTextAreaElement;
-  const getDependentControls = (): NativeControl[] =>
-    Array.from(
-      document.querySelectorAll<NativeControl>("button, input, select, textarea")
-    ).filter((control) =>
-      control !== masterToggle &&
-      control !== openSettingsButton &&
-      !control.closest(".diagnostics-panel")
-    );
-
-  expect(getDependentControls().length >= 4, "Expected popup dependent native controls");
-  expect(
-    getDependentControls().every((control) => !control.disabled),
-    "Dependent controls should initially be enabled"
-  );
-
-  await act(async () => {
-    masterToggle.click();
-  });
-  await waitFor(
-    () => expectEqual(storedSettings.enabled, false, "stored disabled state"),
-    "disable persistence"
-  );
-  expectEqual(masterToggle.disabled, false, "master toggle stays enabled when off");
-  expect(
-    getDependentControls().every((control) => control.disabled),
-    "Master toggle should natively disable dependent popup controls"
-  );
-  expectEqual(openSettingsButton.disabled, false, "Open settings stays enabled when off");
-
-  await act(async () => {
-    masterToggle.click();
-  });
-  await waitFor(
-    () => expectEqual(storedSettings.enabled, true, "stored enabled state"),
-    "enable persistence"
-  );
-  expect(
-    getDependentControls().every((control) => !control.disabled),
-    "Master toggle should natively re-enable every dependent control"
-  );
-
-  await act(async () => {
-    unitsOnlyMode.click();
-  });
-  await waitFor(
-    () =>
-      expectEqual(
-        storedSettings.converterMode,
-        "units",
-        "stored conversion mode"
-      ),
-    "conversion-mode persistence"
-  );
+  expect(currencyButton().textContent?.includes("SEK"), "a change from the settings page is shown");
+  expectEqual(siteStatus(), "Off by your rule for example.com. Turning it on removes that rule.", "wider rule is named");
+  storedSettings = { ...cloneSettings(initialSettings), converterMode: "everything" };
 
   await act(async () => {
-    everythingMode.click();
+    root.unmount();
   });
-  await waitFor(
-    () => expectEqual(storedSettings.converterMode, "everything", "stored everything mode"),
-    "everything-mode persistence"
-  );
+  activeRoot = null;
 
+  // A tab that was open before the extension was installed
+  contentScriptAnswers = false;
+  root = mountApp();
   await act(async () => {
-    everythingMode.focus();
-    everythingMode.dispatchEvent(
-      new browserWindow.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }) as unknown as KeyboardEvent
-    );
+    root.render(createElement(App));
   });
-  // Radix moves roving focus in a timeout, after the keydown handler returns.
-  await waitFor(
-    () => expect(document.activeElement === unitsOnlyMode, "ArrowLeft moves Toggle Group focus"),
-    "mode arrow-key focus"
-  );
-  await act(async () => {
-    (document.activeElement as HTMLButtonElement).click();
-  });
-  await waitFor(
-    () => expectEqual(storedSettings.converterMode, "units", "keyboard-focused segmented mode"),
-    "conversion-mode keyboard activation"
-  );
-  await act(async () => {
-    const currentEverythingMode = Array.from(document.querySelectorAll<HTMLLabelElement>("label")).find(
-      (label) => label.textContent?.trim() === "Everything"
-    )?.querySelector<HTMLInputElement>('[data-slot="radio-group-item"]');
-    currentEverythingMode?.click();
-  });
-  await waitFor(
-    () => expectEqual(storedSettings.converterMode, "everything", "restored segmented mode"),
-    "conversion-mode keyboard restoration"
-  );
-
+  await waitFor(() => expect(siteStatus().includes("Reload this page"), "reload hint"), "missing content script");
+  browserWindow.close = () => undefined as never;
+  await click(getButton("Reload page"));
+  expectEqual(reloadedTabs, [7], "Reload page reloads the active tab");
+  contentScriptAnswers = true;
   await act(async () => {
     root.unmount();
   });
@@ -654,21 +514,9 @@ try {
   await act(async () => {
     root.render(createElement(App));
   });
-  await waitFor(
-    () =>
-      expectEqual(
-        getElement<HTMLInputElement>('[data-slot="radio-group-item"][data-state="checked"]').value,
-        "everything",
-        "remounted conversion mode"
-      ),
-    "settings remount"
-  );
-  expect(storageReadCount >= 2, "Remount should reload settings from Chrome storage");
-  expect(storageWriteCount >= 3, "Interactive changes should auto-save to storage");
-  document.documentElement.dataset.theme = "dark";
-  expectEqual(document.documentElement.dataset.theme, "dark", "dark theme root compatibility");
-  document.documentElement.dataset.theme = "light";
-  expectEqual(document.documentElement.dataset.theme, "light", "light theme root compatibility");
+  await waitFor(() => expectEqual(siteStatus(), "Converting prices and units", "remounted settings"), "settings remount");
+  expect(storageReadCount >= 3, "Remount should reload settings from Chrome storage");
+  expect(storageWriteCount >= 4, "Interactive changes should auto-save to storage");
 
   const manualInput = getElement<HTMLInputElement>("#manual-conversion-input");
   expectEqual(manualInput.type, "text", "manual converter native input type");
@@ -676,7 +524,7 @@ try {
   expectEqual(manualInput.getAttribute("aria-invalid"), "false", "empty input validity");
   expect(
     document.querySelector("#manual-conversion-state")?.textContent?.includes(
-      "Enter a value to see its conversion"
+      "Type an amount with its currency or unit."
     ),
     "Manual converter should explain its empty state"
   );
@@ -695,7 +543,7 @@ try {
       );
       expect(
         document.querySelector("#manual-conversion-state")?.textContent?.includes(
-          "complete the value"
+          "Add a currency or unit"
         ),
         "Manual converter should guide an incomplete value without marking an error"
       );
@@ -713,7 +561,7 @@ try {
       );
       expect(
         document.querySelector("#manual-conversion-state")?.textContent?.includes(
-          "already in EUR"
+          "Already in EUR"
         ),
         "Manual converter should explain a valid no-op value"
       );
@@ -723,7 +571,9 @@ try {
   expectEqual(networkRequestCount, 0, "same-target conversion network isolation");
 
   allowRateRequests = true;
-  await chooseSelect("target-currency", "USD - United States Dollar", 1, "united states");
+  await click(currencyButton());
+  await changeValue(getElement<HTMLInputElement>(searchSelector), "united states", "input");
+  await press(getElement(searchSelector), "Enter");
   await waitFor(
     () => expectEqual(storedSettings.targetCurrency, "USD", "stored target currency"),
     "target-currency persistence"
@@ -731,16 +581,17 @@ try {
   await waitFor(
     () =>
       expectEqual(
-        document.querySelector(".manual-converted")?.textContent,
+        document.querySelector("output")?.textContent,
         "$108.70",
         "100 EUR manual conversion result"
       ),
     "manual currency result"
   );
-  expectEqual(manualInput.getAttribute("aria-invalid"), "false", "valid currency state");
+  // The picker replaced the home view, so the field is a new element with the same text.
+  const currentInput = getElement<HTMLInputElement>("#manual-conversion-input");
+  expectEqual(currentInput.value, "100 EUR", "typed value survives a currency change");
 
-  const copyButton = getElement<HTMLButtonElement>("#manual-conversion-state button");
-  expect(copyButton.textContent?.includes("Copy"), "Manual result should expose a named copy action");
+  const copyButton = getButton("Copy");
   await act(async () => {
     copyButton.click();
   });
@@ -750,24 +601,27 @@ try {
   );
   expectEqual(clipboardWriteCount, 1, "manual copy clipboard write");
 
-  await changeValue(manualInput, "180 cm", "input");
+  await changeValue(currentInput, "180 cm", "input");
   await waitFor(
     () =>
       expectEqual(
-        document.querySelector(".manual-converted")?.textContent,
+        document.querySelector("output")?.textContent,
         "70.87 in",
         "180 cm manual conversion result"
       ),
     "manual unit result"
   );
 
-  await changeValue(manualInput, "definitely not convertible", "input");
+  await changeValue(currentInput, "۱۰۰", "input");
+  expectEqual(currentInput.getAttribute("aria-invalid"), "false", "Persian digits are the start of a value too");
+
+  await changeValue(currentInput, "definitely not convertible", "input");
   await waitFor(
     () => {
-      expectEqual(manualInput.getAttribute("aria-invalid"), "true", "invalid input state");
+      expectEqual(currentInput.getAttribute("aria-invalid"), "true", "invalid input state");
       expect(
         document.querySelector("#manual-conversion-state")?.textContent?.includes(
-          "Unsupported value"
+          "That isn't a value we can convert"
         ),
         "Manual converter should explain its unsupported state"
       );
@@ -775,13 +629,13 @@ try {
     "manual invalid state"
   );
 
-  await changeValue(manualInput, "", "input");
+  await changeValue(currentInput, "", "input");
   await waitFor(
     () => {
-      expectEqual(manualInput.getAttribute("aria-invalid"), "false", "cleared input state");
+      expectEqual(currentInput.getAttribute("aria-invalid"), "false", "cleared input state");
       expect(
         document.querySelector("#manual-conversion-state")?.textContent?.includes(
-          "Enter a value to see its conversion"
+          "Type an amount with its currency or unit."
         ),
         "Manual converter should restore its empty state"
       );

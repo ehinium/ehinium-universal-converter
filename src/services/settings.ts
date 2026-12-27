@@ -2,6 +2,7 @@ import type {
   BadgeStyle,
   BadgeVisibility,
   ConverterMode,
+  NumberFormat,
   TargetLengthUnit,
   TargetTemperatureUnit,
   TargetWeightUnit,
@@ -9,6 +10,7 @@ import type {
   UserSettings,
 } from "../types/settings";
 import { selectableTargetCurrencies } from "../data/currencies";
+import { toDomain } from "./domainList";
 import { defaultSettings } from "../utils/defaultSettings";
 
 const STORAGE_KEY = "euc-settings";
@@ -52,6 +54,11 @@ export function normalizeSettings(value: unknown): UserSettings {
       : defaultSettings.targetTemperatureUnit,
     whitelist: normalizeDomainList(stored.whitelist, defaultSettings.whitelist),
     blacklist: normalizeDomainList(stored.blacklist, defaultSettings.blacklist),
+    favoriteCurrencies: normalizeFavoriteCurrencies(stored.favoriteCurrencies),
+    siteCurrencies: normalizeSiteCurrencies(stored.siteCurrencies),
+    numberFormat: isNumberFormat(stored.numberFormat)
+      ? stored.numberFormat
+      : defaultSettings.numberFormat,
   };
 }
 
@@ -60,7 +67,23 @@ function cloneDefaultSettings(): UserSettings {
     ...defaultSettings,
     whitelist: [...defaultSettings.whitelist],
     blacklist: [...defaultSettings.blacklist],
+    favoriteCurrencies: [...defaultSettings.favoriteCurrencies],
+    siteCurrencies: { ...defaultSettings.siteCurrencies },
   };
+}
+
+function isSupportedCurrency(value: unknown): value is string {
+  return typeof value === "string" && supportedCurrencyCodes.has(value);
+}
+
+function normalizeFavoriteCurrencies(value: unknown): string[] {
+  return Array.isArray(value) ? [...new Set(value.filter(isSupportedCurrency))] : [];
+}
+
+function normalizeSiteCurrencies(value: unknown): Record<string, string> {
+  return typeof value === "object" && value !== null
+    ? Object.fromEntries(Object.entries(value).filter(([, currency]) => isSupportedCurrency(currency)))
+    : {};
 }
 
 function normalizeTargetCurrency(value: unknown): string {
@@ -125,6 +148,10 @@ function isConverterMode(value: unknown): value is ConverterMode {
   return value === "currencies" || value === "units" || value === "everything";
 }
 
+function isNumberFormat(value: unknown): value is NumberFormat {
+  return value === "exact" || value === "whole" || value === "short";
+}
+
 function normalizeDomainList(
   value: unknown,
   fallback: readonly string[]
@@ -133,10 +160,15 @@ function normalizeDomainList(
     return [...fallback];
   }
 
-  return value.filter(
-    (item): item is string =>
-      typeof item === "string" && item.trim().length > 0
-  );
+  const domains = value
+    .filter(
+      (item): item is string =>
+        typeof item === "string" && item.trim().length > 0
+    )
+    // Earlier versions stored pasted addresses as typed, and those never matched a site.
+    .map((item) => toDomain(item) ?? item);
+
+  return [...new Set(domains)];
 }
 
 export async function getSettings(): Promise<UserSettings> {
@@ -151,6 +183,15 @@ export async function saveSettings(
   await chrome.storage.sync.set({
     [STORAGE_KEY]: settings,
   });
+}
+
+/** False when settings are already there: synced from another computer, or left from an earlier install. */
+export async function saveInitialSettings(settings: UserSettings): Promise<boolean> {
+  const result = await chrome.storage.sync.get(STORAGE_KEY);
+  if (result[STORAGE_KEY] !== undefined) return false;
+
+  await saveSettings(settings);
+  return true;
 }
 
 export function subscribeToSettingsChanges(

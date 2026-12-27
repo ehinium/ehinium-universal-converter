@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { selectableTargetCurrencies } from "../data/currencies";
-import { isDomainAllowed } from "../services/domainRules";
+import { t } from "../i18n";
+import { getSiteCurrency, isDomainAllowed } from "../services/domainRules";
 import {
   getExchangeRates,
   getCachedExchangeRateStatus,
@@ -16,14 +17,21 @@ import {
   IranianBridgeClientError,
   requestIranianBridgeRateDetails,
 } from "../services/iranianBridgeClient";
-import { getSettings, saveSettings } from "../services/settings";
 import {
-  formatSettingsApplyStatus,
-  notifyActiveTabSettingsChanged,
-} from "../services/settingsApply";
-import { getActiveTabHostname, setSiteAllowed } from "../services/siteControls";
+  getSettings,
+  saveSettings,
+  subscribeToSettingsChanges,
+} from "../services/settings";
+import { notifyActiveTabSettingsChanged } from "../services/settingsApply";
+import {
+  activeTabNeedsReload,
+  getActiveTabHostname,
+  reloadActiveTab,
+  setSiteAllowed,
+  setSiteCurrency,
+} from "../services/siteControls";
 import type { UserSettings } from "../types/settings";
-import { parseCurrencies } from "../utils/currencyParser";
+import { parseCurrencies, setActiveCurrencyContext } from "../utils/currencyParser";
 import {
   copyManualConversion,
   formatManualConversionInput,
@@ -35,6 +43,8 @@ import {
   type CombinedRateStatus,
   type IranianBridgeStatus,
 } from "../popup/rateStatus";
+import { mergeDraft, parseDomainList } from "../services/domainList";
+import { localizeCurrencies } from "./currencySearch";
 import { getManualFeedback, type ManualFeedback } from "./manualFeedback";
 
 const MANUAL_CONVERSION_DEBOUNCE_MS = 250;
@@ -45,8 +55,11 @@ export type SettingsSurface = "popup" | "options";
 export type SettingsControllerDependencies = {
   getSettings: typeof getSettings;
   saveSettings: typeof saveSettings;
+  subscribeToSettingsChanges: typeof subscribeToSettingsChanges;
   notifyActiveTabSettingsChanged: typeof notifyActiveTabSettingsChanged;
   getActiveTabHostname: typeof getActiveTabHostname;
+  activeTabNeedsReload: typeof activeTabNeedsReload;
+  reloadActiveTab: typeof reloadActiveTab;
   setSiteAllowed: typeof setSiteAllowed;
   isDomainAllowed: typeof isDomainAllowed;
   getExchangeRates: typeof getExchangeRates;
@@ -64,8 +77,11 @@ export type SettingsControllerDependencies = {
 const defaultDependencies: SettingsControllerDependencies = {
   getSettings,
   saveSettings,
+  subscribeToSettingsChanges,
   notifyActiveTabSettingsChanged,
   getActiveTabHostname,
+  activeTabNeedsReload,
+  reloadActiveTab,
   setSiteAllowed,
   isDomainAllowed,
   getExchangeRates,
@@ -80,7 +96,7 @@ const defaultDependencies: SettingsControllerDependencies = {
   openOptionsPage: () => chrome.runtime.openOptionsPage(),
 };
 
-const sortedCurrencies = [...selectableTargetCurrencies].sort((left, right) =>
+const sortedCurrencies = localizeCurrencies(selectableTargetCurrencies).sort((left, right) =>
   left.code.localeCompare(right.code)
 );
 
@@ -108,21 +124,11 @@ function getIranianStatusError(error: unknown): IranianBridgeStatus {
 }
 
 function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Something went wrong.";
+  return error instanceof Error ? error.message : t("somethingWrong");
 }
 
-function normalizeDomains(value: string): string[] {
-  return value
-    .split(/\r?\n/u)
-    .map((domain) => domain.trim())
-    .filter((domain) => domain.length > 0);
-}
-
-function domainsAreEqual(left: string[], right: string[]): boolean {
-  return (
-    left.length === right.length &&
-    left.every((domain, index) => domain === right[index])
-  );
+function getSaveErrorMessage(error: unknown): string {
+  return t(/quota/iu.test(getErrorMessage(error)) ? "saveFailedQuota" : "saveFailed");
 }
 
 export type SettingsController = {
@@ -133,7 +139,6 @@ export type SettingsController = {
   error: string | null;
   isLoading: boolean;
   isSaving: boolean;
-  controlsDisabled: boolean;
   currentHostname: string | null;
   currentSiteIsAllowed: boolean;
   manualInput: string;
@@ -144,22 +149,23 @@ export type SettingsController = {
   manualInputRef: React.RefObject<HTMLInputElement | null>;
   rateStatus: CombinedRateStatus;
   isRefreshingRates: boolean;
-  showReloadNotice: boolean;
-  settingsApplyStatus: string;
-  showPopupStatus: boolean;
-  updateSettings: (settings: UserSettings) => void;
+  pageNeedsReload: boolean;
   updateSetting: <K extends keyof UserSettings>(
     key: K,
     value: UserSettings[K]
   ) => void;
   updateTargetCurrency: (targetCurrency: string) => void;
-  updateDomains: (key: "whitelist" | "blacklist", value: string) => void;
+  updateDomainDraft: (key: "whitelist" | "blacklist", value: string) => void;
+  saveDomains: (key: "whitelist" | "blacklist") => void;
   setCurrentSiteEnabled: (enabled: boolean) => void;
+  updateSiteCurrency: (currency: string | null) => void;
+  toggleFavorite: (currency: string) => void;
   updateManualInput: (value: string) => void;
   formatManualInput: (value: string) => void;
   formatPastedManualInput: () => void;
   copyManualResult: () => void;
   refreshRates: () => void;
+  reloadPage: () => void;
   openOptionsPage: () => void;
 };
 
@@ -178,7 +184,7 @@ export function useSettingsController(
   const [manualResult, setManualResult] =
     useState<ManualConversionResult | null>(null);
   const [isManualConverting, setIsManualConverting] = useState(false);
-  const [copyLabel, setCopyLabel] = useState("Copy");
+  const [copyLabel, setCopyLabel] = useState(() => t("copy"));
   const [rateStatus, setRateStatus] = useState<ExchangeRateStatus>({
     response: null,
     fetchedAt: null,
@@ -187,14 +193,46 @@ export function useSettingsController(
   const [iranianBridgeStatus, setIranianBridgeStatus] =
     useState<IranianBridgeStatus>(notRequiredIranianBridgeStatus);
   const [isRefreshingRates, setIsRefreshingRates] = useState(false);
-  const [showReloadNotice, setShowReloadNotice] = useState(false);
+  const [rateRefreshCount, setRateRefreshCount] = useState(0);
+  const [pageNeedsReload, setPageNeedsReload] = useState(false);
   const settingsRef = useRef<UserSettings | null>(null);
   const manualInputRef = useRef<HTMLInputElement | null>(null);
+  // The value before it was tidied: "$20" is another amount once the site has another currency.
+  const typedInputRef = useRef("");
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const saveVersionRef = useRef(0);
+  const savesPendingRef = useRef(0);
   const rateRefreshIdRef = useRef(0);
   const iranianStatusRequestIdRef = useRef(0);
   const mountedRef = useRef(true);
+
+  const showSettings = useCallback((nextSettings: UserSettings): void => {
+    const shownSettings = settingsRef.current;
+    if (JSON.stringify(nextSettings) === JSON.stringify(shownSettings)) return;
+
+    settingsRef.current = nextSettings;
+    setSettings(nextSettings);
+    for (const [key, setDraft] of [["whitelist", setWhitelistDraft], ["blacklist", setBlacklistDraft]] as const) {
+      const next = nextSettings[key];
+      if (!shownSettings) setDraft(next.join("\n"));
+      else if (next.join() !== shownSettings[key].join()) {
+        setDraft((draft) => mergeDraft(draft, shownSettings[key], next));
+      }
+    }
+  }, []);
+
+  const loadRateStatus = useCallback(async (targetCurrency: string): Promise<void> => {
+    const statusBase = getGlobalStatusBase(targetCurrency);
+    const requestId = rateRefreshIdRef.current + 1;
+    rateRefreshIdRef.current = requestId;
+    const status = await dependencies
+      .getCachedExchangeRateStatus(statusBase)
+      .catch(() => dependencies.getExchangeRateStatus(statusBase));
+    if (mountedRef.current && rateRefreshIdRef.current === requestId) {
+      setIsRefreshingRates(false);
+      setRateStatus(status);
+    }
+  }, [dependencies]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -214,26 +252,10 @@ export function useSettingsController(
       .then(async ([loadedSettings, hostname]) => {
         if (cancelled) return;
 
-        settingsRef.current = loadedSettings;
-        setSettings(loadedSettings);
+        showSettings(loadedSettings);
         setCurrentHostname(hostname);
-        setWhitelistDraft(loadedSettings.whitelist.join("\n"));
-        setBlacklistDraft(loadedSettings.blacklist.join("\n"));
 
-        const statusBase = getGlobalStatusBase(loadedSettings.targetCurrency);
-        const statusRequestId = rateRefreshIdRef.current + 1;
-        rateRefreshIdRef.current = statusRequestId;
-        const hydratedStatus = await dependencies
-          .getCachedExchangeRateStatus(statusBase)
-          .catch(() => dependencies.getExchangeRateStatus(statusBase));
-        if (
-          !cancelled &&
-          mountedRef.current &&
-          rateRefreshIdRef.current === statusRequestId &&
-          settingsRef.current?.targetCurrency === loadedSettings.targetCurrency
-        ) {
-          setRateStatus(hydratedStatus);
-        }
+        await loadRateStatus(loadedSettings.targetCurrency);
       })
       .catch((loadError: unknown) => {
         if (!cancelled) {
@@ -249,17 +271,58 @@ export function useSettingsController(
     return () => {
       cancelled = true;
     };
-  }, [dependencies, surface]);
+  }, [dependencies, surface, showSettings, loadRateStatus]);
+
+  // The popup, the settings page and other synced browsers can all change the same settings.
+  useEffect(
+    () =>
+      dependencies.subscribeToSettingsChanges((changedSettings) => {
+        const shownSettings = settingsRef.current;
+        if (savesPendingRef.current > 0 || !shownSettings) return;
+
+        showSettings(changedSettings);
+        if (changedSettings.targetCurrency !== shownSettings.targetCurrency) {
+          void loadRateStatus(changedSettings.targetCurrency);
+        }
+      }),
+    [dependencies, showSettings, loadRateStatus]
+  );
+
+  // A shop page loads the rates of a new currency only after the change, while this page is in the background.
+  useEffect(() => {
+    const update = () => {
+      const shownSettings = settingsRef.current;
+      if (shownSettings && !isRefreshingRates) void loadRateStatus(shownSettings.targetCurrency);
+    };
+    window.addEventListener("focus", update);
+    return () => window.removeEventListener("focus", update);
+  }, [loadRateStatus, isRefreshingRates]);
 
   useEffect(() => {
-    const required = iranianStatusIsRequired(
-      settings?.targetCurrency,
-      manualInput
-    );
+    if (surface !== "popup") return;
+    let cancelled = false;
+    void dependencies
+      .activeTabNeedsReload()
+      .catch(() => false)
+      .then((needsReload) => {
+        if (!cancelled) setPageNeedsReload(needsReload);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dependencies, surface]);
+
+  const iranianRateRequired = iranianStatusIsRequired(
+    settings?.targetCurrency,
+    manualInput
+  );
+
+  useEffect(() => {
     const requestId = iranianStatusRequestIdRef.current + 1;
     iranianStatusRequestIdRef.current = requestId;
 
-    if (!required) {
+    if (!iranianRateRequired) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset status when the external rate subscription is no longer required.
       setIranianBridgeStatus(notRequiredIranianBridgeStatus);
       return;
@@ -283,20 +346,27 @@ export function useSettingsController(
     return () => {
       cancelled = true;
     };
-  }, [dependencies, manualInput, settings?.targetCurrency]);
+  }, [dependencies, iranianRateRequired]);
+
+  // A price pasted from this site is in the currency chosen for it. Before the conversion below, which reads it.
+  useEffect(() => {
+    const siteCurrency = getSiteCurrency(currentHostname ?? "", settings?.siteCurrencies ?? {});
+    setActiveCurrencyContext(siteCurrency ? { currency: siteCurrency, source: "user" } : null);
+  }, [currentHostname, settings]);
 
   useEffect(() => {
     let cancelled = false;
     const value = manualInput.trim();
 
-    if (!settings || !value || !settings.enabled) {
+    if (!settings || !value) {
       return;
     }
 
     const timer = setTimeout(() => {
       setIsManualConverting(true);
       void dependencies
-        .getManualConversion(value, settings, {
+        // A typed value is converted even where pages are left alone.
+        .getManualConversion(value, { ...settings, enabled: true, converterMode: "everything" }, {
           async getRates(baseCurrency) {
             try {
               return (
@@ -343,49 +413,47 @@ export function useSettingsController(
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [dependencies, manualInput, settings]);
+  }, [dependencies, manualInput, settings, rateRefreshCount]);
 
   function updateSettings(nextSettings: UserSettings): void {
     const saveVersion = saveVersionRef.current + 1;
     saveVersionRef.current = saveVersion;
     settingsRef.current = nextSettings;
     setSettings(nextSettings);
-    setManualResult(null);
-    setCopyLabel("Copy");
-    setIsManualConverting(Boolean(manualInput.trim()) && nextSettings.enabled);
     setError(null);
     setIsSaving(true);
+    savesPendingRef.current += 1;
 
     const saveOperation = saveQueueRef.current
       .catch(() => undefined)
-      .then(async () => {
-        await dependencies.saveSettings(nextSettings);
-        const applied =
-          surface === "popup"
-            ? await dependencies.notifyActiveTabSettingsChanged()
-            : true;
-
-        if (
-          mountedRef.current &&
-          saveVersionRef.current === saveVersion
-        ) {
-          setError(null);
-          setShowReloadNotice(!applied);
-        }
-      });
+      .then(() => dependencies.saveSettings(nextSettings));
 
     saveQueueRef.current = saveOperation;
 
     void saveOperation
-      .catch((saveError: unknown) => {
+      .then(() => {
+        // Not awaited: a busy page answers late, and the change is already saved.
+        if (surface === "popup") void updatePageAfterSave(saveVersion);
+      })
+      .catch(async (saveError: unknown) => {
+        const storedSettings = await dependencies.getSettings().catch(() => null);
         if (
           mountedRef.current &&
           saveVersionRef.current === saveVersion
         ) {
-          setError(getErrorMessage(saveError));
+          setError(getSaveErrorMessage(saveError));
+          // Show what is really stored. The website drafts keep the text that was not saved.
+          if (storedSettings) {
+            settingsRef.current = storedSettings;
+            setSettings(storedSettings);
+            if (storedSettings.targetCurrency !== nextSettings.targetCurrency) {
+              void loadRateStatus(storedSettings.targetCurrency);
+            }
+          }
         }
       })
       .finally(() => {
+        savesPendingRef.current -= 1;
         if (
           mountedRef.current &&
           saveVersionRef.current === saveVersion
@@ -393,6 +461,15 @@ export function useSettingsController(
           setIsSaving(false);
         }
       });
+  }
+
+  async function updatePageAfterSave(saveVersion: number): Promise<void> {
+    const needsReload =
+      !(await dependencies.notifyActiveTabSettingsChanged()) &&
+      (await dependencies.activeTabNeedsReload().catch(() => false));
+    if (mountedRef.current && saveVersionRef.current === saveVersion) {
+      setPageNeedsReload(needsReload);
+    }
   }
 
   function updateSetting<K extends keyof UserSettings>(
@@ -411,44 +488,34 @@ export function useSettingsController(
       return;
     }
 
-    const statusRequestId = rateRefreshIdRef.current + 1;
-    rateRefreshIdRef.current = statusRequestId;
     setIsRefreshingRates(false);
-    const statusBase = getGlobalStatusBase(targetCurrency);
-    setRateStatus(dependencies.getExchangeRateStatus(statusBase));
+    setRateStatus(dependencies.getExchangeRateStatus(getGlobalStatusBase(targetCurrency)));
     updateSettings({ ...currentSettings, targetCurrency });
-
-    void dependencies
-      .getCachedExchangeRateStatus(statusBase)
-      .then((hydratedStatus) => {
-        if (
-          mountedRef.current &&
-          rateRefreshIdRef.current === statusRequestId &&
-          settingsRef.current?.targetCurrency === targetCurrency
-        ) {
-          setRateStatus(hydratedStatus);
-        }
-      })
-      .catch(() => undefined);
+    // The amount on screen is in the old currency.
+    setManualResult(null);
+    setIsManualConverting(Boolean(manualInput.trim()));
+    void loadRateStatus(targetCurrency);
   }
 
-  function updateDomains(
-    key: "whitelist" | "blacklist",
-    value: string
-  ): void {
-    if (key === "whitelist") {
-      setWhitelistDraft(value);
-    } else {
-      setBlacklistDraft(value);
-    }
+  function updateDomainDraft(key: "whitelist" | "blacklist", value: string): void {
+    setError(null);
+    (key === "whitelist" ? setWhitelistDraft : setBlacklistDraft)(value);
+  }
 
+  function saveDomains(key: "whitelist" | "blacklist"): void {
     const currentSettings = settingsRef.current;
-    if (!currentSettings) {
-      return;
-    }
+    if (!currentSettings) return;
 
-    const domains = normalizeDomains(value);
-    if (!domainsAreEqual(currentSettings[key], domains)) {
+    const draft = key === "whitelist" ? whitelistDraft : blacklistDraft;
+    const { domains, invalid } = parseDomainList(draft, currentSettings[key]);
+    const tidied = [...domains, ...invalid].join("\n");
+    // Switching to another tab also lands here. Tidying the text then would join the next line to this one.
+    if (tidied !== draft.trim() && document.activeElement?.id !== `${key}-domains`) {
+      (key === "whitelist" ? setWhitelistDraft : setBlacklistDraft)(tidied);
+    }
+    // A typo in the only entry must not empty the list: that would switch every site on.
+    if (domains.length === 0 && invalid.length > 0) return;
+    if (domains.join() !== currentSettings[key].join()) {
       updateSettings({ ...currentSettings, [key]: domains });
     }
   }
@@ -469,18 +536,41 @@ export function useSettingsController(
     updateSettings(nextSettings);
   }
 
+  function updateSiteCurrency(currency: string | null): void {
+    const currentSettings = settingsRef.current;
+    if (currentSettings && currentHostname) {
+      updateSettings(setSiteCurrency(currentSettings, currentHostname, currency));
+      if (parseCurrencies(typedInputRef.current, currency ? { currency, source: "user" } : null).length) {
+        updateManualInput(typedInputRef.current);
+      } else {
+        // "20 $" means nothing without the site's currency. It stays the "20 CAD" it was until now.
+        formatManualInput(manualInput);
+      }
+    }
+  }
+
+  function toggleFavorite(currency: string): void {
+    const favorites = settingsRef.current?.favoriteCurrencies ?? [];
+    updateSetting(
+      "favoriteCurrencies",
+      favorites.includes(currency)
+        ? favorites.filter((code) => code !== currency)
+        : [...favorites, currency]
+    );
+  }
+
   function updateManualInput(value: string): void {
+    typedInputRef.current = value;
     setManualInput(value);
     setManualResult(null);
-    setCopyLabel("Copy");
-    setIsManualConverting(Boolean(value.trim()) && Boolean(settings?.enabled));
+    setCopyLabel(t("copy"));
+    setIsManualConverting(Boolean(value.trim()));
   }
 
   function formatManualInput(value: string): void {
     const formatted = dependencies.formatManualConversionInput(value);
-    if (formatted !== value) {
-      updateManualInput(formatted);
-    }
+    // The value is the same, so its result and Copy button stay in place.
+    if (formatted !== value) setManualInput(formatted);
   }
 
   function formatPastedManualInput(): void {
@@ -498,14 +588,14 @@ export function useSettingsController(
     }
 
     void dependencies.copyManualConversion(manualResult.converted).then((copied) => {
-      if (!copied || !mountedRef.current) {
+      if (!mountedRef.current) {
         return;
       }
 
-      setCopyLabel("Copied");
+      setCopyLabel(t(copied ? "copied" : "copyFailed"));
       setTimeout(() => {
         if (mountedRef.current) {
-          setCopyLabel("Copy");
+          setCopyLabel(t("copy"));
         }
       }, COPY_FEEDBACK_DURATION_MS);
     });
@@ -526,7 +616,6 @@ export function useSettingsController(
     const iranianRequestId = iranianStatusRequestIdRef.current + 1;
     if (refreshIranian) {
       iranianStatusRequestIdRef.current = iranianRequestId;
-      setIranianBridgeStatus({ state: "loading" });
     }
 
     const globalRefresh = dependencies.refreshRateStatus(
@@ -562,7 +651,14 @@ export function useSettingsController(
           setRateStatus(dependencies.getExchangeRateStatus(statusBase));
         }
         setIsRefreshingRates(false);
+        setRateRefreshCount((count) => count + 1);
       });
+  }
+
+  function reloadPage(): void {
+    void dependencies.reloadActiveTab().then(() => window.close()).catch((reloadError: unknown) => {
+      if (mountedRef.current) setError(getErrorMessage(reloadError));
+    });
   }
 
   function openOptionsPage(): void {
@@ -573,19 +669,14 @@ export function useSettingsController(
     });
   }
 
-  const controlsDisabled = !settings?.enabled || isSaving;
   const currentSiteIsAllowed = Boolean(
     settings &&
       currentHostname &&
       dependencies.isDomainAllowed(currentHostname, settings)
   );
   const manualFeedback = settings
-    ? getManualFeedback(manualInput, settings, rateStatus)
+    ? getManualFeedback(manualInput, settings, { ...rateStatus, iranianBridgeStatus })
     : null;
-  const settingsApplyStatus = formatSettingsApplyStatus(
-    isSaving,
-    showReloadNotice
-  );
 
   return {
     settings,
@@ -595,7 +686,6 @@ export function useSettingsController(
     error,
     isLoading,
     isSaving,
-    controlsDisabled,
     currentHostname,
     currentSiteIsAllowed,
     manualInput,
@@ -606,19 +696,20 @@ export function useSettingsController(
     manualInputRef,
     rateStatus: { ...rateStatus, iranianBridgeStatus },
     isRefreshingRates,
-    showReloadNotice,
-    settingsApplyStatus,
-    showPopupStatus: Boolean(error) || isSaving || showReloadNotice,
-    updateSettings,
+    pageNeedsReload,
     updateSetting,
     updateTargetCurrency,
-    updateDomains,
+    updateDomainDraft,
+    saveDomains,
     setCurrentSiteEnabled,
+    updateSiteCurrency,
+    toggleFavorite,
     updateManualInput,
     formatManualInput,
     formatPastedManualInput,
     copyManualResult,
     refreshRates,
+    reloadPage,
     openOptionsPage,
   };
 }

@@ -141,7 +141,7 @@ for (const source of ["memory", "storage"] as const) {
     rate,
     freshness: "stale",
     source: "storage",
-    refreshError: "Ehinium Iranian bridge refresh failed",
+    refreshError: "ehinium Iranian bridge refresh failed",
   };
   const handler = createIranianBridgeMessageHandler({
     apiUrl,
@@ -278,11 +278,14 @@ type ContextMenuClickListener = (
   );
   const captured: {
     runtimeMessageListener?: RuntimeMessageListener;
-    installedListener?: () => void;
+    installedListener?: (details: { reason: string }) => void;
     startupListener?: () => void;
     contextMenuClickListener?: ContextMenuClickListener;
   } = {};
   const createdMenus: chrome.contextMenus.CreateProperties[] = [];
+  const openedTabs: unknown[] = [];
+  const shownMessages: unknown[] = [];
+  let syncedStorage: Record<string, unknown> = {};
   let fetchCalls = 0;
 
   Object.defineProperty(globalThis, "__EUC_IRANIAN_RATES_API_URL__", {
@@ -310,8 +313,10 @@ type ContextMenuClickListener = (
           remove: async () => undefined,
         },
         sync: {
-          get: async () => ({}),
-          set: async () => undefined,
+          get: async () => syncedStorage,
+          set: async (values: Record<string, unknown>) => {
+            syncedStorage = values;
+          },
         },
         onChanged: {
           addListener: () => undefined,
@@ -319,8 +324,9 @@ type ContextMenuClickListener = (
         },
       },
       runtime: {
+        getURL: (path: string) => `chrome-extension://ehinium/${path}`,
         onInstalled: {
-          addListener(listener: () => void) {
+          addListener(listener: (details: { reason: string }) => void) {
             captured.installedListener = listener;
           },
         },
@@ -349,7 +355,12 @@ type ContextMenuClickListener = (
         },
       },
       tabs: {
-        sendMessage: async () => undefined,
+        create: async ({ url }: { url: string }) => {
+          openedTabs.push(url);
+        },
+        sendMessage: async (_tabId: number, message: unknown) => {
+          shownMessages.push(message);
+        },
       },
     },
   });
@@ -372,16 +383,50 @@ type ContextMenuClickListener = (
       "existing context-menu lifecycle listeners remain registered"
     );
 
-    captured.installedListener?.();
+    captured.installedListener?.({ reason: "update" });
     expectEqual(createdMenus.length, 1, "existing context menu is created once");
     expectEqual(
       createdMenus[0],
       {
         id: "ehinium-convert-selection",
-        title: "Convert with Ehinium Universal Converter",
+        title: "Convert with ehinium Universal Converter",
         contexts: ["selection"],
       },
       "existing context-menu configuration is unchanged"
+    );
+
+    const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+    await settled();
+    expectEqual(openedTabs, [], "an update asks nothing");
+    expectEqual(
+      (syncedStorage["euc-settings"] as { unitSystem?: string }).unitSystem,
+      "auto",
+      "an update stores the units in use, so that installing on a second computer cannot change them"
+    );
+    syncedStorage = {};
+    captured.installedListener?.({ reason: "install" });
+    await settled();
+    expectEqual(openedTabs, ["chrome-extension://ehinium/settings.html?setup"], "a new install opens the first question");
+    expectEqual(
+      (syncedStorage["euc-settings"] as { unitSystem?: string }).unitSystem,
+      "metric",
+      "a new install starts with the metric system"
+    );
+    captured.installedListener?.({ reason: "install" });
+    await settled();
+    expectEqual(openedTabs.length, 1, "a browser with synced settings is not asked");
+
+    // "$" is the site's own dollar in the right-click conversion too
+    syncedStorage = { "euc-settings": { targetCurrency: "CAD", siteCurrencies: { "shop.ca": "CAD" } } };
+    captured.contextMenuClickListener?.(
+      { menuItemId: "ehinium-convert-selection", selectionText: "$20" } as chrome.contextMenus.OnClickData,
+      { id: 3, url: "https://www.shop.ca/cart" } as chrome.tabs.Tab
+    );
+    await settled();
+    expectEqual(
+      shownMessages,
+      [{ type: "SHOW_MANUAL_CONVERSION", message: "Already in CAD.", copyValue: null }],
+      "the right-click conversion uses the site's currency"
     );
 
     const listener = captured.runtimeMessageListener;
@@ -405,7 +450,7 @@ type ContextMenuClickListener = (
 
     const selectedTextResponses: unknown[] = [];
     const selectedTextReturn = listener(
-      { type: "SHOW_MANUAL_CONVERSION", formatted: "$1.00" },
+      { type: "SHOW_MANUAL_CONVERSION", message: "1 EUR = $1.00", copyValue: "$1.00" },
       {},
       (response) => selectedTextResponses.push(response)
     );

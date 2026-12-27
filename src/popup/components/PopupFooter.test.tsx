@@ -1,10 +1,5 @@
-import {
-  createElement,
-  expect,
-  expectEqual,
-  mount,
-} from "../../components/ui/test-harness";
-import type { CombinedRateStatus, IranianBridgeStatus } from "../rateStatus";
+import { createElement, expect, expectEqual, mount } from "../../components/ui/test-harness";
+import type { CombinedRateStatus } from "../rateStatus";
 
 Object.defineProperty(globalThis, "React", {
   configurable: true,
@@ -12,85 +7,39 @@ Object.defineProperty(globalThis, "React", {
 });
 const { PopupFooter } = await import("./PopupFooter");
 
+const fresh: CombinedRateStatus = {
+  response: { base: "USD", date: "2026-07-20", rates: { USD: 1 }, provider: "frankfurter+fawaz" },
+  fetchedAt: Date.now() - 26 * 60 * 1000,
+  lastErrorAt: null,
+};
+let refreshes = 0;
+const footer = (rateStatus: CombinedRateStatus, isRefreshing = false) =>
+  createElement(PopupFooter, { rateStatus, isRefreshing, onRefresh: () => { refreshes += 1; } });
+const text = () => document.querySelector("footer p")?.textContent;
+
+const view = await mount(footer(fresh));
+expectEqual(text(), "Rates updated 26 minutes ago", "age of the rates");
+expectEqual(document.querySelector("footer button"), null, "nothing to do while rates work");
+
 const updatedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+await view.rerender(footer({ ...fresh, iranianBridgeStatus: { state: "fresh", updatedAt } }));
+expectEqual(text(), "Toman rate updated 1 hour ago", "Toman rate is the one that matters for IRT");
 
-function status(iranianBridgeStatus: IranianBridgeStatus): CombinedRateStatus {
-  return {
-    response: {
-      base: "USD",
-      date: "2026-07-20",
-      rates: { USD: 1 },
-      provider: "frankfurter+fawaz",
-    },
-    fetchedAt: Date.now() - 26 * 60 * 1000,
-    lastErrorAt: null,
-    iranianBridgeStatus,
-  };
-}
+await view.rerender(footer({ response: null, fetchedAt: null, lastErrorAt: null }));
+expectEqual(document.querySelector("footer"), null, "no rates needed yet: nothing to report");
 
-function footer(iranianBridgeStatus: IranianBridgeStatus) {
-  return createElement(PopupFooter, {
-    rateStatus: status(iranianBridgeStatus),
-    error: null,
-    showSaveStatus: false,
-    saveStatus: "Saved",
-  });
-}
+await view.rerender(footer({ response: null, fetchedAt: null, lastErrorAt: 1 }));
+expectEqual(text(), "Couldn't load exchange rates.", "failure");
+document.querySelector<HTMLButtonElement>("footer button")?.click();
+expectEqual(refreshes, 1, "a failure can be retried from the popup");
 
-const view = await mount(footer({ state: "fresh", updatedAt }));
-const globalLines = document.querySelectorAll(
-  '[aria-label="Exchange rate status"] p > span'
-);
-const iranianLines = document.querySelectorAll(
-  '[aria-label="Iranian rate status"] p > span'
-);
-expectEqual(globalLines.length, 2, "popup global status has two lines");
-expectEqual(iranianLines.length, 2, "popup Iranian status has two lines");
-expectEqual(
-  globalLines[0]?.className,
-  iranianLines[0]?.className,
-  "popup primary status typography matches"
-);
-expectEqual(
-  globalLines[1]?.className,
-  iranianLines[1]?.className,
-  "popup secondary status typography matches"
-);
-expect(iranianLines[0]?.textContent?.startsWith("Updated "), "popup Iranian update time");
-expectEqual(iranianLines[1]?.textContent, "Ehinium source", "popup Iranian source");
-expectEqual(
-  document.querySelector('[aria-label="Iranian rate status"]')?.textContent?.includes("Iranian rate"),
-  false,
-  "popup fresh status omits Iranian prefix"
-);
+await view.rerender(footer({ ...fresh, lastErrorAt: 1 }, true));
+expectEqual(text(), "Couldn't refresh exchange rates. Using saved rates.", "failure with saved rates");
+const button = document.querySelector<HTMLButtonElement>("footer button");
+button?.click();
+expectEqual(refreshes, 1, "a running retry is not started twice");
+expect(button && !button.disabled, "the button keeps focus while it retries");
 
-await view.rerender(footer({ state: "stale", updatedAt }));
-expect(
-  document.querySelectorAll('[aria-label="Iranian rate status"] p > span')[0]?.textContent?.startsWith("Updated "),
-  "popup stale status keeps update time"
-);
-expectEqual(
-  document.querySelectorAll('[aria-label="Iranian rate status"] p > span')[1]?.textContent,
-  "Cached Ehinium source",
-  "popup stale source"
-);
-
-await view.rerender(footer({ state: "loading" }));
-expectEqual(
-  document.querySelector('[aria-label="Iranian rate status"]')?.textContent,
-  "Loading Iranian rate...",
-  "popup loading copy"
-);
-
-for (const [state, copy] of [
-  ["unavailable", "Iranian rate unavailable"],
-  ["misconfigured", "Iranian rate configuration unavailable"],
-] as const) {
-  await view.rerender(footer({ state }));
-  expect(
-    document.querySelector('[aria-label="Iranian rate status"]')?.textContent?.includes(copy),
-    `popup ${state} copy remains visible`
-  );
-}
-
+await view.rerender(footer({ ...fresh, iranianBridgeStatus: { state: "misconfigured" } }));
+expectEqual(text(), "Toman rate isn't available right now.", "missing Toman rate");
 await view.unmount();

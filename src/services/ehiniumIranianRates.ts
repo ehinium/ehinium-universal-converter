@@ -26,11 +26,11 @@ export async function fetchEhiniumIranianRate(
   options: FetchEhiniumIranianRateOptions
 ): Promise<IranianBridgeRate> {
   if (!isNonEmptyString(options.apiUrl)) {
-    throw new Error("Ehinium Iranian rates API URL is missing");
+    throw new Error("ehinium Iranian rates API URL is missing");
   }
 
   if (!isNonEmptyString(options.token)) {
-    throw new Error("Ehinium Iranian rates token is missing");
+    throw new Error("ehinium Iranian rates token is missing");
   }
 
   const apiUrl = options.apiUrl.trim();
@@ -50,12 +50,12 @@ export async function fetchEhiniumIranianRate(
       signal: AbortSignal.timeout(IRANIAN_RATES_TIMEOUT_MS),
     });
   } catch {
-    throw new Error("Ehinium Iranian rates request failed");
+    throw new Error("ehinium Iranian rates request failed");
   }
 
   if (!response.ok) {
     throw new Error(
-      `Ehinium Iranian rates request failed with status ${response.status}`
+      `ehinium Iranian rates request failed with status ${response.status}`
     );
   }
 
@@ -64,11 +64,11 @@ export async function fetchEhiniumIranianRate(
   try {
     data = await response.json();
   } catch {
-    throw new Error("Ehinium Iranian rates returned invalid JSON");
+    throw new Error("ehinium Iranian rates returned invalid JSON");
   }
 
   if (!isRecord(data)) {
-    throw new Error("Ehinium Iranian rates response is invalid");
+    throw new Error("ehinium Iranian rates response is invalid");
   }
 
   const rates = data.rates;
@@ -85,7 +85,7 @@ export async function fetchEhiniumIranianRate(
     ) ||
     !isPositiveFiniteNumber(sell)
   ) {
-    throw new Error("Ehinium Iranian rates response is invalid");
+    throw new Error("ehinium Iranian rates response is invalid");
   }
 
   return {

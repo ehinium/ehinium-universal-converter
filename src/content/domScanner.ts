@@ -95,6 +95,13 @@ export function getTextNodeScanExclusionReason(node: Text): string | null {
   return getTextNodeScanExclusion(node)?.reason ?? null;
 }
 
+const HIDDEN_BY_PAGE_SELECTOR = '[hidden], [style*="display: none"], [style*="display:none"]';
+
+/** The element by which the page hides this node, such as the panel of a closed tab. */
+export function getHiddenPanel(node: Node): Element | null {
+  return (node instanceof Element ? node : node.parentElement)?.closest(HIDDEN_BY_PAGE_SELECTOR) ?? null;
+}
+
 export function isHiddenOrDisconnectedRoot(root: Node): boolean {
   if (!root.isConnected) {
     return true;
@@ -106,9 +113,7 @@ export function isHiddenOrDisconnectedRoot(root: Node): boolean {
 
   return (
     root.closest(HIDDEN_ROOT_SELECTOR) !== null ||
-    root.closest("[hidden]") !== null ||
-    root.closest('[style*="display: none"]') !== null ||
-    root.closest('[style*="display:none"]') !== null
+    root.closest(HIDDEN_BY_PAGE_SELECTOR) !== null
   );
 }
 

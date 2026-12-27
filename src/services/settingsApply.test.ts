@@ -1,7 +1,4 @@
-import {
-  formatSettingsApplyStatus,
-  notifyActiveTabSettingsChanged,
-} from "./settingsApply";
+import { notifyActiveTabSettingsChanged } from "./settingsApply";
 
 function expectEqual<T>(actual: T, expected: T, description: string): void {
   if (actual !== expected) {
@@ -46,9 +43,4 @@ expectEqual(
   await notifyActiveTabSettingsChanged(),
   false,
   "unavailable content script"
-);
-expectEqual(
-  formatSettingsApplyStatus(false, true),
-  "Reload this page to apply changes",
-  "failed message reload notice"
 );

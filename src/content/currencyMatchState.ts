@@ -5,6 +5,7 @@ import {
 } from "./currencyDomMatches";
 import { findExistingLineageBadges } from "./translationLineage";
 import { markBadgeRemovalIntentional } from "./badgeLifecycle";
+import { getBadgeSource, isBadgeOutdated } from "./badgeSources";
 
 type ProcessedMatchRecord = {
   inputVersion: string;
@@ -239,30 +240,40 @@ function inspectRecord(
   };
 }
 
-function removeStaleRecords(primaryNode: Text, inputVersion: string): boolean {
+/** Records of other text versions go, except the one whose badge still states `match`: that badge is kept. */
+function removeStaleRecords(
+  primaryNode: Text,
+  inputVersion: string,
+  match: CurrencyDomMatch["match"],
+  targetCurrency: string
+): { removed: boolean; kept?: HTMLElement } {
   const records = processedMatches.get(primaryNode);
   if (!records) {
-    return false;
+    return { removed: false };
   }
 
   let removed = false;
+  let kept: HTMLElement | undefined;
 
   for (const [key, record] of records) {
-    if (record.inputVersion !== inputVersion) {
+    if (record.badge.isConnected && record.inputVersion === inputVersion) continue;
+    if (record.badge.isConnected && !isBadgeOutdated(record.badge)) {
+      // Another price of the text may still claim it.
+      if (kept || record.sourceCurrency !== match.currency || record.amount !== match.amount ||
+          record.targetCurrency !== targetCurrency) continue;
+      kept = record.badge;
+    } else {
       markBadgeRemovalIntentional(record.badge);
       record.badge.remove();
-      records.delete(key);
-      removed = true;
-    } else if (!record.badge.isConnected) {
-      records.delete(key);
-      removed = true;
     }
+    records.delete(key);
+    removed = true;
   }
 
   if (records.size === 0) {
     processedMatches.delete(primaryNode);
   }
-  return removed;
+  return { removed, kept };
 }
 
 function badgesInScope(scope: Element): HTMLElement[] {
@@ -286,6 +297,11 @@ function applyOwnershipMetadata(
   badge.setAttribute("data-ehinium-target-currency", targetCurrency);
 }
 
+/** The same text read in another way, such as "-$" and "37.46" in two nodes with and without the minus. */
+function convertsTextOf(badge: HTMLElement, { sourceNodes }: CurrencyDomMatch): boolean {
+  return !!getBadgeSource(badge)?.nodes.some(({ node, data }) => node.data === data && sourceNodes.includes(node));
+}
+
 export function getDuplicateDecision(
   candidate: CurrencyDomMatch,
   targetCurrency: string
@@ -295,7 +311,7 @@ export function getDuplicateDecision(
   const processedMatchKey = getProcessedMatchKey(candidate, targetCurrency);
   const ownership = getOwnership(candidate, targetCurrency);
   const beforeCleanup = processedMatches.get(primaryNode)?.get(processedMatchKey);
-  const staleRecordRemoved = removeStaleRecords(primaryNode, inputVersion);
+  const { removed: staleRecordRemoved, kept } = removeStaleRecords(primaryNode, inputVersion, candidate.match, targetCurrency);
   const exactRecord = processedMatches.get(primaryNode)?.get(processedMatchKey);
   const base = {
     processedMatchKey,
@@ -314,6 +330,7 @@ export function getDuplicateDecision(
 
   if (
     exactRecord &&
+    !isBadgeOutdated(exactRecord.badge) &&
     reconciliation.badgeConnected &&
     reconciliation.ownerConnected &&
     reconciliation.ownerContainsBadge &&
@@ -334,7 +351,9 @@ export function getDuplicateDecision(
     };
   }
 
-  if (exactRecord) {
+  // The row moved, or a search highlight split the text: the badge is still right.
+  const ownBadge = exactRecord && !isBadgeOutdated(exactRecord.badge) ? exactRecord.badge : kept;
+  if (exactRecord && !ownBadge) {
     markBadgeRemovalIntentional(exactRecord.badge);
     exactRecord.badge.remove();
     processedMatches.get(primaryNode)?.delete(processedMatchKey);
@@ -342,7 +361,11 @@ export function getDuplicateDecision(
     reconciliationCounters.removedStaleBadgeCount++;
   }
 
-  const lineageBadges = findExistingLineageBadges(candidate, targetCurrency);
+  const lineageBadges = ownBadge
+    ? [ownBadge]
+    : findExistingLineageBadges(candidate, targetCurrency).filter((badge) =>
+      // Page translation replaces the element of a price: its badge serves the same price again.
+      !isBadgeOutdated(badge) || getBadgeSource(badge)?.element.isConnected === false);
   if (lineageBadges.length > 0) {
     const badge = lineageBadges[0];
     const previousOwner = badge.dataset.ehiniumOwnerId;
@@ -395,7 +418,9 @@ export function getDuplicateDecision(
 
   const scopeBadges = badgesInScope(ownership.scope);
   const staleAtPosition = scopeBadges.filter(
-    (badge) => badge.dataset.ehiniumOwnerPosition === ownership.ownerPositionKey
+    // Rows that move or are inserted change position: the badge there may be right for another price.
+    (badge) => badge.dataset.ehiniumOwnerPosition === ownership.ownerPositionKey &&
+      (isBadgeOutdated(badge) || convertsTextOf(badge, candidate))
   );
   for (const staleBadge of staleAtPosition) {
     markBadgeRemovalIntentional(staleBadge);
@@ -473,10 +498,13 @@ export function releaseProcessedSourceTree(root: Node): void {
     if (!records) {
       continue;
     }
-    for (const record of records.values()) {
+    for (const [key, record] of records) {
+      // A row that only moves takes its badge along.
+      if (!isBadgeOutdated(record.badge)) continue;
       markBadgeRemovalIntentional(record.badge);
       record.badge.remove();
+      records.delete(key);
     }
-    processedMatches.delete(node);
+    if (records.size === 0) processedMatches.delete(node);
   }
 }

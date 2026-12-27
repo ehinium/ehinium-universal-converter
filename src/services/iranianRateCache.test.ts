@@ -96,7 +96,7 @@ Object.defineProperty(globalThis, "chrome", {
 
 let now = 1_000;
 const clock = () => now;
-const refreshFailure = "Ehinium Iranian bridge refresh failed";
+const refreshFailure = "ehinium Iranian bridge refresh failed";
 const secretToken = "private-token";
 
 try {

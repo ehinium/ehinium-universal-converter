@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Follow the chosen theme, not the operating system. ThemeProvider always sets data-theme. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -90,7 +93,7 @@
   --layer-overlay: 100;
   --layer-toast: 150;
 
-  --layout-compact-width: 440px;
+  --layout-compact-width: 360px;
   --layout-content-max-width: 780px;
   --layout-page-gutter: var(--space-8);
 }
@@ -109,7 +112,7 @@
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.72 0.15 258);
-  --primary-foreground: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.205 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -137,7 +140,7 @@
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
     --primary: oklch(0.72 0.15 258);
-    --primary-foreground: oklch(0.985 0 0);
+    --primary-foreground: oklch(0.205 0 0);
     --secondary: oklch(0.269 0 0);
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);
@@ -155,6 +158,25 @@
   }
 }
 
+@font-face {
+  font-family: "Vazirmatn";
+  src: url("/fonts/vazirmatn.woff2") format("woff2");
+  font-weight: 100 900;
+  /* Its own values put the text 2px too high beside icons and in buttons. */
+  ascent-override: 100%;
+  descent-override: 30%;
+}
+
+/* On the body, where Chrome sets its own font for the pages of an extension. */
+body:lang(fa) {
+  font-family: "Vazirmatn", var(--font-family-sans);
+}
+
+/* Persian letters join up: tighter or wider spacing breaks the words apart. */
+:root[dir="rtl"] {
+  --tracking-tight: 0em;
+}
+
 @layer base {
   *,
   *::before,
@@ -169,6 +191,13 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* Keeps focused controls above the save error, which is fixed to the bottom on narrow windows. */
+  @media (width < 64rem) {
+    html:has(header [role="alert"]) {
+      scroll-padding-bottom: 6rem;
+    }
+  }
+
   body {
     @apply bg-background text-foreground;
   }
@@ -180,6 +209,29 @@
     font: inherit;
   }
 
+  button:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+
+  /* The bar of ReUI's Scroll Area, as CSS so that the page itself and text areas have it too. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    min-width: 20px;
+    min-height: 20px;
+    border: solid transparent;
+    border-width: 1px 1px 1px 2px;
+    border-radius: 9999px;
+    background: var(--border) padding-box;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -194,9 +246,58 @@
 }
 
 @media (forced-colors: active) {
-  :root {
+  :root,
+  :root[data-theme] {
     --border: CanvasText;
     --input: CanvasText;
     --ring: Highlight;
   }
+
+  /* System colours replace every background, so state has to be drawn with them. */
+  [data-slot="switch"],
+  [data-slot="switch-thumb"],
+  [data-slot="radio-group-item"][data-state="checked"] + span,
+  nav [aria-current],
+  [role="option"][aria-selected="true"] {
+    forced-color-adjust: none;
+  }
+
+  [data-slot="switch"] {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  [data-slot="switch"][data-state="checked"],
+  [data-slot="radio-group-item"][data-state="checked"] + span,
+  nav [aria-current],
+  [role="option"][aria-selected="true"] {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  [data-slot="switch-thumb"] {
+    background: CanvasText;
+  }
+
+  [data-slot="switch-thumb"][data-state="checked"] {
+    background: HighlightText;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  [data-slot="radio-group-item"]:focus-visible + span {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+
+  [data-slot="select-content"] {
+    border: 1px solid CanvasText;
+  }
+
 }

@@ -35,14 +35,14 @@ expect(group.className.includes("bg-muted"), "neutral connected container");
 expect(group.className.includes("h-10"), "40px connected outer height");
 expect(group.className.includes("rounded-lg"), "consistent outer radius");
 expect(group.className.includes("p-1"), "even 4px outer padding");
-expectEqual(Array.from(document.querySelectorAll("label > span")).map((item) => item.textContent).join(","), "Currency,Units,Everything", "mode labels");
+expectEqual(Array.from(document.querySelectorAll("label > span")).map((item) => item.textContent).join(","), "Currencies,Units,Both", "mode labels");
 expectEqual(items[1].getAttribute("data-state"), "checked", "legacy units selection");
 expect(items.every((item) => item.className === "peer sr-only"), "hidden radios carry no layout utilities that override sr-only");
 const segments = Array.from(document.querySelectorAll<HTMLElement>("label > span"));
 expect(segments.every((segment) => segment.className.includes("h-8") && segment.className.includes("w-full")), "equal compact segment geometry");
 expect(segments[1].className.includes("bg-background") && segments[1].className.includes("text-foreground"), "selected segment uses a raised neutral surface");
 expect(segments[1].className.includes("shadow-sm"), "selected segment uses a subtle shadow");
-expect(segments[0].className.includes("bg-transparent") && segments[0].className.includes("text-muted-foreground"), "unselected segment remains readable");
+expect(segments[0].className.includes("bg-transparent") && segments[0].className.includes("text-foreground/70"), "unselected segment remains readable");
 expect(!segments[1].className.includes("bg-primary"), "selected segment does not use the brand surface");
 expect(!segments[1].className.includes("bg-foreground") && !segments[1].className.includes("text-background"), "selected segment does not use foreground/background inversion");
 

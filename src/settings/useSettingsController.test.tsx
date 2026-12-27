@@ -39,6 +39,9 @@ function createDependencies(
   return {
     getSettings: async () => initialSettings,
     saveSettings: async () => undefined,
+    subscribeToSettingsChanges: () => () => undefined,
+    activeTabNeedsReload: async () => false,
+    reloadActiveTab: async () => undefined,
     notifyActiveTabSettingsChanged: async () => true,
     getActiveTabHostname: async () => "shop.example.com",
     setSiteAllowed: (settings, hostname, enabled) => ({
@@ -213,17 +216,26 @@ await act(async () => saveResolvers.shift()?.());
 await flush();
 
 await act(async () => {
-  getController().updateDomains(
+  getController().updateDomainDraft(
     "whitelist",
     "first.example\n second.example \n"
   );
 });
 await flush();
+const savesBeforeCommit = saveStarts.length;
 expectEqual(
   getController().whitelistDraft,
   "first.example\n second.example \n",
   "domain draft preserves textarea input"
 );
+expectEqual(
+  JSON.stringify(getController().settings?.whitelist),
+  JSON.stringify(["allowed.example"]),
+  "a draft is not a rule yet"
+);
+await act(async () => getController().saveDomains("whitelist"));
+await flush();
+expectEqual(saveStarts.length, savesBeforeCommit + 1, "leaving the field saves once");
 expectEqual(
   JSON.stringify(getController().settings?.whitelist),
   JSON.stringify(["first.example", "second.example"]),
@@ -384,6 +396,8 @@ view = await mount(
 await flush();
 await act(async () => getController().updateManualInput("IRT 100"));
 await flush();
+await act(async () => getController().updateManualInput(""));
+await flush();
 await act(async () => getController().updateManualInput("IRR 1000"));
 await flush();
 await act(async () =>
@@ -494,8 +508,47 @@ await act(async () => {
 });
 await flush();
 expectEqual(failedSaveAttempts, 1, "failed save attempted");
-expectEqual(getController().error, "Sync storage failed", "failed update error");
+expectEqual(getController().error, "Your last change wasn't saved. Try again.", "failed update error");
+expectEqual(getController().settings?.badgeStyle, initialSettings.badgeStyle, "failed update returns to the stored value");
 expectEqual(getController().isSaving, false, "failed save clears pending state");
+await view.unmount();
+
+// A change made on another surface reaches this one, and is not overwritten by the next save.
+let announceChange: (settings: UserSettings) => void = () => undefined;
+const savedSettings: UserSettings[] = [];
+view = await mount(
+  createElement(ControllerProbe, {
+    surface: "options",
+    dependencies: createDependencies({
+      saveSettings: async (settings) => { savedSettings.push(settings); },
+      subscribeToSettingsChanges: (callback) => {
+        announceChange = callback;
+        return () => undefined;
+      },
+    }),
+  })
+);
+await flush();
+await act(async () => getController().updateDomainDraft("whitelist", "half-typed"));
+await act(async () => announceChange({ ...initialSettings, blacklist: ["shop.example"] }));
+expectEqual(getController().blacklistDraft, "shop.example\n", "external rule is shown, with room for the next one");
+expectEqual(getController().whitelistDraft, "half-typed", "an unrelated change keeps the text being typed");
+await act(async () => getController().updateSetting("badgeStyle", "compact"));
+await flush();
+expectEqual(savedSettings[0]?.blacklist.join(), "shop.example", "the next save keeps the external rule");
+await view.unmount();
+
+// Page that answers late: the change counts as saved right away.
+view = await mount(
+  createElement(ControllerProbe, {
+    surface: "popup",
+    dependencies: createDependencies({ notifyActiveTabSettingsChanged: () => new Promise(() => undefined) }),
+  })
+);
+await flush();
+await act(async () => getController().updateSetting("enabled", false));
+await flush();
+expectEqual(getController().isSaving, false, "a busy page does not keep the popup saving");
 await view.unmount();
 
 let optionNotifications = 0;
@@ -623,6 +676,11 @@ expectEqual(
   "$100.00",
   "popup controller publishes manual conversion result"
 );
+await act(async () => getController().updateManualInput(" 100 USD "));
+await waitForManualConversion();
+await act(async () => getController().formatManualInput(" 100 USD "));
+expectEqual(getController().manualInput, "100 USD", "leaving the field tidies the text");
+expectEqual(getController().manualResult?.converted, "$100.00", "and keeps the result, so Copy can be clicked");
 await view.unmount();
 
 const manualResolvers = new Map<

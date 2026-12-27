@@ -1,3 +1,5 @@
+import { getSiteCurrency } from "../services/domainRules";
+import type { UserSettings } from "../types/settings";
 import { setActiveCurrencyContext } from "../utils/currencyParser";
 import { resolveCurrencyContext, type CurrencyContext } from "../utils/currencyContext";
 
@@ -30,9 +32,13 @@ function structuredCurrencies(root: Document): string[] {
 
 /**
  * Reads the page's currency signals (structured data, domain, storefront path,
- * language) once per URL and makes them the parser's context.
+ * language) once per URL and makes them the parser's context. The currency the
+ * user set for the site wins over what the page says.
  */
-export function refreshPageCurrencyContext(root: Document = document): CurrencyContext | null {
+export function refreshPageCurrencyContext(
+  siteCurrencies: UserSettings["siteCurrencies"],
+  root: Document = document
+): CurrencyContext | null {
   const ldCount = root.querySelectorAll('script[type="application/ld+json"]').length;
   const key = `${root.location?.href ?? ""}|${ldCount}|${root.documentElement.lang}`;
   if (key !== cachedKey) {
@@ -44,6 +50,11 @@ export function refreshPageCurrencyContext(root: Document = document): CurrencyC
       structuredCurrencies: structuredCurrencies(root),
     });
   }
-  setActiveCurrencyContext(cachedContext);
-  return cachedContext;
+  const siteCurrency = getSiteCurrency(root.location?.hostname ?? "", siteCurrencies);
+  // The page's country stays: it still explains the signs the chosen currency doesn't use.
+  const context: CurrencyContext | null = siteCurrency
+    ? { ...cachedContext, currency: siteCurrency, source: "user" }
+    : cachedContext;
+  setActiveCurrencyContext(context);
+  return context;
 }

@@ -9,6 +9,7 @@ function isFullInputMatch(raw: string, input: string): boolean {
   return raw.trim() === input.trim();
 }
 
+/** Tidies a typed value. It stays as typed when the browser's number style would be read back as another amount. */
 export function formatManualConversionInput(value: string): string {
   const currencyMatches = parseCurrencies(value).filter((match) =>
     isFullInputMatch(match.raw, value)
@@ -24,11 +25,13 @@ export function formatManualConversionInput(value: string): string {
   const currencyMatch = currencyMatches[0];
 
   if (currencyMatch) {
-    return formatSourceCurrency(currencyMatch.amount, currencyMatch.currency);
+    const formatted = formatSourceCurrency(currencyMatch.amount, currencyMatch.currency);
+    return parseCurrencies(formatted)[0]?.amount === currencyMatch.amount ? formatted : value;
   }
 
-  const unitMatch = unitMatches[0];
-  return unitMatch ? formatSourceUnit(unitMatch.amount, unitMatch.unit) : value;
+  const [unitMatch] = unitMatches;
+  const formatted = formatSourceUnit(unitMatch.amount, unitMatch.unit);
+  return parseUnits(formatted, { explicit: true })[0]?.amount === unitMatch.amount ? formatted : value;
 }
 
 export async function copyManualConversion(value: string): Promise<boolean> {

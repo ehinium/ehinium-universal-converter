@@ -2,9 +2,14 @@ import {
   getSettings,
   subscribeToSettingsChanges,
 } from "../services/settings";
-import { isDomainAllowed } from "../services/domainRules";
+import { getSiteCurrency, isDomainAllowed } from "../services/domainRules";
+import { t } from "../i18n";
 import type { UserSettings } from "../types/settings";
-import type { DiagnosticsMessage, ExtensionMessage } from "../shared/messages";
+import type {
+  DiagnosticsMessage,
+  ExtensionMessage,
+  ShowManualConversionMessage,
+} from "../shared/messages";
 import {
   clearDebugEvents,
   debugLog,
@@ -21,8 +26,9 @@ import {
 } from "./observer";
 import { consumeReconciliationCounters } from "./currencyMatchState";
 import { startRevealWatcher } from "./revealWatcher";
-import { hideTooltip, showTooltip } from "./tooltip";
-import { refreshContentSettings } from "./settingsRefresh";
+import { isProtectedBadgeHost } from "./badgeHost";
+import { copyText } from "./copyText";
+import { hideTooltip, showTooltip, updateTooltipOnScroll } from "./tooltip";
 import {
   createScanScheduler,
   type ScanRequest,
@@ -73,6 +79,7 @@ let messageListenerRegistered = false;
 
 const hostname = window.location.hostname;
 const SCAN_DEBOUNCE_DELAY_MS = 125;
+const TOAST_DURATION_MS = 4000;
 
 function getErrorReason(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -187,93 +194,73 @@ function registerHoverListeners(): void {
     const hoverTarget = getClosestHoverTarget(target);
 
     if (hoverTarget) {
-      showTooltip(event.clientX, event.clientY, hoverTarget.content);
+      const { content, element } = hoverTarget;
+      showTooltip(
+        event.clientX,
+        event.clientY,
+        isProtectedBadgeHost(element) ? `${content}\n${t("clickToCopy")}` : content,
+        element
+      );
     } else {
       hideTooltip();
     }
   });
 
   document.addEventListener("mouseleave", hideTooltip);
+  document.addEventListener("scroll", updateTooltipOnScroll, { capture: true, passive: true });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hideTooltip();
+  });
   hoverListenersRegistered = true;
 }
 
-async function copyText(value: string): Promise<void> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value);
-      return;
-    }
-  } catch {
-    // Fall through to the temporary textarea fallback.
+let toastTimer = 0;
+
+function showToast(message: string): void {
+  let toast = document.querySelector<HTMLElement>("[data-ehinium-toast]");
+
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.setAttribute("data-ehinium-ignore", "true");
+    toast.setAttribute("data-ehinium-toast", "true");
+    toast.setAttribute("role", "status");
+    toast.style.position = "fixed";
+    toast.style.right = "16px";
+    toast.style.bottom = "16px";
+    toast.style.zIndex = "2147483647";
+    toast.style.maxWidth = "min(360px, calc(100vw - 32px))";
+    toast.style.boxSizing = "border-box";
+    toast.style.padding = "9px 12px";
+    toast.style.border = "1px solid rgba(255, 255, 255, 0.18)";
+    toast.style.borderRadius = "8px";
+    toast.style.background = "rgba(24, 29, 38, 0.96)";
+    toast.style.color = "#ffffff";
+    toast.style.boxShadow = "0 4px 12px rgba(0, 0, 0, 0.22)";
+    toast.style.font =
+      '13px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    toast.style.direction = "ltr";
+    toast.style.textAlign = "start";
+    // Each line takes the direction of its own text: "20 USD = …" and a sentence in Persian.
+    toast.style.unicodeBidi = "plaintext";
+    toast.style.whiteSpace = "pre-line";
+    toast.style.pointerEvents = "none";
+    document.documentElement.append(toast);
   }
 
-  const textarea = document.createElement("textarea");
+  // Filled a moment after it is added: screen readers announce changes, not new elements.
+  toast.textContent = "";
+  window.setTimeout(() => { toast.textContent = message; }, 50);
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.remove(), TOAST_DURATION_MS);
+}
 
-  textarea.value = value;
-  textarea.setAttribute("data-ehinium-ignore", "true");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  textarea.style.pointerEvents = "none";
-  document.body.append(textarea);
-  textarea.select();
-
-  try {
-    document.execCommand("copy");
-  } finally {
-    textarea.remove();
+async function showManualConversion(message: string, copyValue: unknown): Promise<void> {
+  if (typeof copyValue !== "string") {
+    showToast(message);
+    return;
   }
-}
 
-function showManualConversionToast(formatted: string): void {
-  const toast = document.createElement("div");
-
-  toast.setAttribute("data-ehinium-ignore", "true");
-  toast.textContent = `Converted and copied: ${formatted}`;
-  toast.style.position = "fixed";
-  toast.style.right = "16px";
-  toast.style.bottom = "16px";
-  toast.style.zIndex = "2147483647";
-  toast.style.padding = "9px 12px";
-  toast.style.borderRadius = "8px";
-  toast.style.background = "rgba(24, 29, 38, 0.96)";
-  toast.style.color = "#ffffff";
-  toast.style.boxShadow = "0 4px 12px rgba(0, 0, 0, 0.22)";
-  toast.style.font =
-    '12px/1.4 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  toast.style.pointerEvents = "none";
-  document.documentElement.append(toast);
-
-  setTimeout(() => {
-    toast.remove();
-  }, 1800);
-}
-
-async function applySettingsFromMessage(): Promise<void> {
-  await refreshContentSettings({
-    clear() {
-      settingsVersion++;
-      scanScheduler.cancel();
-      stopObserving();
-      resetRenderedConversions(document);
-      hideTooltip();
-    },
-    load: getSettings,
-    apply(settings) {
-      currentSettings = settings;
-    },
-    async rescan() {
-      if (!currentSettings?.enabled || !domainIsAllowed(currentSettings)) {
-        return;
-      }
-
-      registerHoverListeners();
-      await scanScheduler.flush({
-        reason: "settings",
-        roots: null,
-      });
-      startObserver();
-    },
-  });
+  showToast(t((await copyText(copyValue)) ? "resultCopied" : "resultNotCopied", message));
 }
 
 function registerMessageListener(): void {
@@ -291,7 +278,7 @@ function registerMessageListener(): void {
     }
 
     if ((message as Partial<ExtensionMessage>).type === "settings:changed") {
-      void applySettingsFromMessage().catch(logDebugError);
+      void getSettings().then(handleSettingsChange).catch(logDebugError);
       return false;
     }
 
@@ -330,23 +317,29 @@ function registerMessageListener(): void {
       return false;
     }
 
-    const formatted = (message as Partial<ExtensionMessage> & {
-      formatted?: unknown;
-    }).formatted;
+    const { message: text, copyValue } = message as Partial<ShowManualConversionMessage>;
 
-    if (typeof formatted !== "string") {
+    if (typeof text !== "string") {
       return false;
     }
 
-    void copyText(formatted)
-      .then(() => {
-        showManualConversionToast(formatted);
-      })
-      .catch(logDebugError);
+    void showManualConversion(text, copyValue).catch(logDebugError);
     return false;
   });
 
   messageListenerRegistered = true;
+}
+
+/** Everything that decides which badges this page gets and how they look. */
+function describeBadges(settings: UserSettings): string {
+  return JSON.stringify({
+    ...settings,
+    siteCurrencies: getSiteCurrency(hostname, settings.siteCurrencies),
+    // These have no effect here, or are checked with domainIsAllowed().
+    favoriteCurrencies: undefined,
+    whitelist: undefined,
+    blacklist: undefined,
+  });
 }
 
 function settingsChangedDuringScan(
@@ -357,14 +350,7 @@ function settingsChangedDuringScan(
     version !== settingsVersion ||
     !currentSettings?.enabled ||
     !domainIsAllowed(currentSettings) ||
-    currentSettings.targetCurrency !== settings.targetCurrency ||
-    currentSettings.converterMode !== settings.converterMode ||
-    currentSettings.badgeStyle !== settings.badgeStyle ||
-    currentSettings.badgeVisibility !== settings.badgeVisibility ||
-    currentSettings.unitSystem !== settings.unitSystem ||
-    currentSettings.targetLengthUnit !== settings.targetLengthUnit ||
-    currentSettings.targetWeightUnit !== settings.targetWeightUnit ||
-    currentSettings.targetTemperatureUnit !== settings.targetTemperatureUnit
+    describeBadges(currentSettings) !== describeBadges(settings)
   );
 }
 
@@ -440,37 +426,21 @@ const scanScheduler = createScanScheduler({
 
 function handleSettingsChange(settings: UserSettings): void {
   const previousSettings = currentSettings;
-  const targetCurrencyChanged =
-    previousSettings?.targetCurrency !== settings.targetCurrency;
-  const enabledChanged = previousSettings?.enabled !== settings.enabled;
-  const converterModeChanged =
-    previousSettings?.converterMode !== settings.converterMode;
-  const badgeStyleChanged = previousSettings?.badgeStyle !== settings.badgeStyle;
-  const badgeVisibilityChanged =
-    previousSettings?.badgeVisibility !== settings.badgeVisibility;
-  const unitPreferencesChanged =
-    previousSettings?.unitSystem !== settings.unitSystem ||
-    previousSettings?.targetLengthUnit !== settings.targetLengthUnit ||
-    previousSettings?.targetWeightUnit !== settings.targetWeightUnit ||
-    previousSettings?.targetTemperatureUnit !== settings.targetTemperatureUnit;
   const wasDomainAllowed = domainIsAllowed(previousSettings);
   const domainAllowed = isDomainAllowed(hostname, settings);
 
   currentSettings = settings;
 
   if (
-    !targetCurrencyChanged &&
-    !enabledChanged &&
-    !converterModeChanged &&
-    !badgeStyleChanged &&
-    !badgeVisibilityChanged &&
-    !unitPreferencesChanged &&
+    previousSettings &&
+    describeBadges(previousSettings) === describeBadges(settings) &&
     wasDomainAllowed === domainAllowed
   ) {
     return;
   }
 
   settingsVersion++;
+  hideTooltip();
 
   if (!settings.enabled) {
     scanScheduler.cancel();
@@ -491,18 +461,12 @@ function handleSettingsChange(settings: UserSettings): void {
     return;
   }
 
-  if (
-    targetCurrencyChanged ||
-    converterModeChanged ||
-    badgeStyleChanged ||
-    badgeVisibilityChanged ||
-    unitPreferencesChanged ||
-    !wasDomainAllowed
-  ) {
-    resetRenderedConversions(document);
-  }
+  resetRenderedConversions(document);
 
+  registerHoverListeners();
   startObserver();
+  // A scan that still waits for rates would hold up this one, and settingsVersion already ends it.
+  scanScheduler.cancel();
   scanScheduler.schedule({
     reason: "settings",
     roots: null,

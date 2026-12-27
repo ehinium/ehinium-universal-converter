@@ -148,33 +148,3 @@ export async function getManualConversion(
     ? null
     : convertFirstUnit(text, settings);
 }
-
-export async function convertSelectedText(
-  text: string,
-  settings: UserSettings,
-  dependencies: SelectedTextConversionDependencies
-): Promise<string | null> {
-  if (!settings.enabled || !text.trim()) {
-    return null;
-  }
-
-  if (settings.converterMode !== "units") {
-    try {
-      const currencyResult = await convertFirstSelectedCurrency(
-        text,
-        settings,
-        dependencies
-      );
-
-      if (currencyResult) {
-        return currencyResult.converted;
-      }
-    } catch {
-      // A rate failure should not prevent an available unit conversion.
-    }
-  }
-
-  return settings.converterMode === "currencies"
-    ? null
-    : convertFirstUnit(text, settings)?.converted ?? null;
-}

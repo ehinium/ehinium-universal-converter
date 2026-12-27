@@ -1,5 +1,6 @@
 import { DomainListField } from "../../settings/components/DomainListField";
 import type { UserSettings } from "../../types/settings";
+import { t } from "../../i18n";
 import { OptionsSection } from "./OptionsSection";
 import { SettingsGroup } from "./SettingsGroup";
 
@@ -7,43 +8,47 @@ type WebsiteRulesSectionProps = {
   settings: UserSettings;
   whitelistDraft: string;
   blacklistDraft: string;
-  disabled: boolean;
-  onDomainsChange: (key: "whitelist" | "blacklist", value: string) => void;
+  onDraftChange: (key: "whitelist" | "blacklist", value: string) => void;
+  onSave: (key: "whitelist" | "blacklist") => void;
 };
 
 export function WebsiteRulesSection({
   settings,
   whitelistDraft,
   blacklistDraft,
-  disabled,
-  onDomainsChange,
+  onDraftChange,
+  onSave,
 }: WebsiteRulesSectionProps) {
   return (
     <OptionsSection
       id="website-rules"
-      title="Website rules"
-      description="Choose where inline conversions may appear. Enter one domain per line."
+      title={t("websiteRules")}
+      description={t("websiteRulesHint")}
     >
       <SettingsGroup>
         <DomainListField
-          id="whitelist-domains"
-          label="Always enable on these sites"
-          count={settings.whitelist.length}
-          value={whitelistDraft}
-          disabled={disabled}
-          placeholder={"amazon.com\nebay.co.uk"}
-          description="When populated, conversions run only on these domains."
-          onChange={(value) => onDomainsChange("whitelist", value)}
+          id="blacklist-domains"
+          label={t("neverConvertOn")}
+          stored={settings.blacklist}
+          value={blacklistDraft}
+          placeholder="example.com"
+          description={
+            t(settings.whitelist.length > 0 ? "blockedStayOff" : "popupSitesAppear")
+          }
+          onChange={(value) => onDraftChange("blacklist", value)}
+          onSave={() => onSave("blacklist")}
         />
         <DomainListField
-          id="blacklist-domains"
-          label="Always disable on these sites"
-          count={settings.blacklist.length}
-          value={blacklistDraft}
-          disabled={disabled}
-          placeholder="example.com"
-          description="Conversions never run on these domains."
-          onChange={(value) => onDomainsChange("blacklist", value)}
+          id="whitelist-domains"
+          label={t("onlyConvertOn")}
+          stored={settings.whitelist}
+          value={whitelistDraft}
+          placeholder={"amazon.com\nebay.co.uk"}
+          description={
+            t(settings.whitelist.length > 0 ? "otherSitesOff" : "leaveEmpty")
+          }
+          onChange={(value) => onDraftChange("whitelist", value)}
+          onSave={() => onSave("whitelist")}
         />
       </SettingsGroup>
     </OptionsSection>

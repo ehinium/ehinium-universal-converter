@@ -1,43 +1,17 @@
 import { Settings } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { t } from "../../i18n";
 
-type PopupHeaderProps = {
-  enabled: boolean;
-  onOpenSettings: () => void;
-};
-
-export function PopupHeader({ enabled, onOpenSettings }: PopupHeaderProps) {
+export function PopupHeader({ onOpenSettings }: { onOpenSettings: () => void }) {
   return (
-    <header className="flex min-h-12 items-center gap-3">
-      <img
-        className="size-8 shrink-0"
-        src="/icons/icon-128.png"
-        alt=""
-        aria-hidden="true"
-      />
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate text-sm font-semibold leading-5 text-foreground">
-          Ehinium Universal Converter
-        </h1>
-        <p className="flex items-center gap-1.5 text-xs leading-4 text-muted-foreground">
-          <span
-            className={enabled ? "size-1.5 rounded-full bg-success" : "size-1.5 rounded-full bg-muted-foreground"}
-            aria-hidden="true"
-          />
-          {enabled ? "Active" : "Inactive"}
-        </p>
-      </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="h-8 px-2 text-xs"
-        aria-label="Open settings"
-        title="Open settings"
-        onClick={onOpenSettings}
-      >
-        <span>Settings</span>
+    <header className="flex items-center gap-2">
+      <img className="size-5 shrink-0" src="/icons/icon-48.png" width={20} height={20} alt="" />
+      <h1 className="min-w-0 flex-1 truncate text-[0.8125rem] font-medium">
+        ehinium Universal Converter
+      </h1>
+      <Button type="button" variant="ghost" size="sm" className="-me-2 text-[0.8125rem]" onClick={onOpenSettings}>
         <Settings aria-hidden="true" />
+        {t("settings")}
       </Button>
     </header>
   );

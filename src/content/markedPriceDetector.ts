@@ -262,6 +262,7 @@ function domMatchFor(
     renderingAnchor,
     scanKind: "combined-inline",
     currencyOrigin: "inferred",
+    currencyMarker: source.element,
     placementAfter: placementAfter && !renderingAnchor.contains(placementAfter) ? placementAfter : undefined,
     directNodeParserSucceeded: false,
     localCombinedScanAttempted: true,

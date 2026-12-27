@@ -113,6 +113,14 @@ registerBadgeVisibility(rightPrice.badge, rightPrice.source, rightPrice.source);
 reconcileBadgeVisibility("manual");
 assert.equal(leftPrice.badge.style.visibility, "");
 assert.equal(rightPrice.badge.style.visibility, "hidden");
+// A price that has the focus keeps it while something covers it for a moment, such as a fixed bar it scrolls under.
+rightPrice.badge.tabIndex = 0;
+rightPrice.badge.focus();
+reconcileBadgeVisibility("manual");
+assert.equal(rightPrice.badge.style.visibility, "");
+rightPrice.badge.blur();
+reconcileBadgeVisibility("manual");
+assert.equal(rightPrice.badge.style.visibility, "hidden");
 
 // Semantic portal dialogs hide background badges but keep badges whose source is inside.
 reset();
@@ -219,6 +227,39 @@ document.body.removeAttribute("style");
 document.documentElement.removeAttribute("style");
 delete (document.body as { getBoundingClientRect?: unknown }).getBoundingClientRect;
 delete (document.documentElement as { getBoundingClientRect?: unknown }).getBoundingClientRect;
+
+// App shell: a clipping frame around a scrolling box. Tab scrolls that box, so the next prices stay reachable.
+reset();
+const shell = document.createElement("div");
+const scroller = document.createElement("div");
+Object.assign(shell.style, { overflowX: "hidden", overflowY: "hidden" });
+Object.assign(scroller.style, { overflowX: "hidden", overflowY: "auto" });
+const belowFold = createPrice("below-fold", { x: 100, y: 900, width: 70, height: 20 });
+scroller.append(belowFold.source, belowFold.badge);
+shell.append(scroller);
+document.body.append(shell);
+setRect(shell, { x: 0, y: 0, width: 1024, height: 768 });
+setRect(scroller, { x: 0, y: 0, width: 1024, height: 768 });
+Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 2000 });
+registerBadgeVisibility(belowFold.badge, belowFold.source, belowFold.source);
+reconcileBadgeVisibility("scroll");
+assert.equal(belowFold.badge.style.visibility, "", "a price that scrolling can show stays in the Tab order");
+// So does one inside the window but behind the shell's bottom bar.
+setRect(belowFold.source, { x: 100, y: 700, width: 70, height: 20 });
+setRect(scroller, { x: 0, y: 0, width: 1024, height: 600 });
+reconcileBadgeVisibility("scroll");
+assert.equal(belowFold.badge.style.visibility, "");
+// `overflow-x: auto` computes to `auto auto`: with nothing to scroll, the frame around it still hides the price.
+setRect(shell, { x: 0, y: 0, width: 1024, height: 600 });
+setRect(scroller, { x: 0, y: 0, width: 1024, height: 768 });
+Object.assign(scroller.style, { overflowX: "auto", overflowY: "auto" });
+Object.defineProperty(scroller, "scrollHeight", { configurable: true, value: 0 });
+reconcileBadgeVisibility("scroll");
+assert.equal(belowFold.badge.style.visibility, "hidden");
+// A collapsed box has no room to show it.
+setRect(scroller, { x: 0, y: 860, width: 1024, height: 0 });
+reconcileBadgeVisibility("scroll");
+assert.equal(belowFold.badge.style.visibility, "hidden");
 
 // Bounded performance fixture: 100 badges and several popovers.
 reset();

@@ -103,7 +103,7 @@ export function DiagnosticsPanel() {
       aria-labelledby="diagnostics-title"
     >
       <div>
-        <h2 id="diagnostics-title" className="text-[13px] font-medium leading-5 text-foreground">Development diagnostics</h2>
+        <h2 id="diagnostics-title" className="text-[0.8125rem] font-medium leading-5 text-foreground">Development diagnostics</h2>
         <p className="text-xs leading-4 text-muted-foreground">Capture why visible prices were scanned, parsed, converted, skipped, or not rendered.</p>
       </div>
       <div className="diagnostics-actions grid grid-cols-2 gap-2">

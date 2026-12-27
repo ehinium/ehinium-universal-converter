@@ -1,16 +1,16 @@
+import type { ExtensionMessage } from "../shared/messages";
 import type { UserSettings } from "../types/settings";
-import { isDomainAllowed } from "./domainRules";
+import { isDomainAllowed, matchesDomain } from "./domainRules";
 
 function normalizeDomain(domain: string): string {
   return domain.trim().toLowerCase().replace(/^\.+|\.+$/gu, "");
 }
 
-function domainMatchesHostname(hostname: string, domain: string): boolean {
-  const normalizedDomain = normalizeDomain(domain);
-
+// Mirrors exclude_matches in public/manifest.json: Chrome never runs content scripts there.
+function isExtensionStore({ hostname, pathname }: URL): boolean {
   return (
-    normalizedDomain.length > 0 &&
-    (hostname === normalizedDomain || hostname.endsWith(`.${normalizedDomain}`))
+    hostname === "chromewebstore.google.com" ||
+    (hostname === "chrome.google.com" && pathname.startsWith("/webstore"))
   );
 }
 
@@ -24,7 +24,8 @@ export function getSupportedHostname(url: string | undefined): string | null {
 
     if (
       (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
-      !parsed.hostname
+      !parsed.hostname ||
+      isExtensionStore(parsed)
     ) {
       return null;
     }
@@ -48,6 +49,24 @@ export async function getActiveTabHostname(): Promise<string | null> {
   }
 }
 
+/** A tab opened before the extension was installed or updated has no content script to answer. */
+export async function activeTabNeedsReload(): Promise<boolean> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id === undefined || tab.status === "loading") return false;
+
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: "PING" } satisfies ExtensionMessage);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+export async function reloadActiveTab(): Promise<void> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id !== undefined) await chrome.tabs.reload(tab.id);
+}
+
 export function setSiteAllowed(
   settings: UserSettings,
   hostname: string,
@@ -60,6 +79,14 @@ export function setSiteAllowed(
   }
 
   if (!allowed) {
+    const whitelist = settings.whitelist.filter(
+      (domain) => normalizeDomain(domain) !== normalizedHostname
+    );
+    // Leaving the list of allowed sites is enough, unless an empty list would then allow every site.
+    if (whitelist.length > 0 && !isDomainAllowed(normalizedHostname, { ...settings, whitelist })) {
+      return { ...settings, whitelist };
+    }
+
     const blacklist = settings.blacklist.some(
       (domain) => normalizeDomain(domain) === normalizedHostname
     )
@@ -70,7 +97,7 @@ export function setSiteAllowed(
   }
 
   const blacklist = settings.blacklist.filter(
-    (domain) => !domainMatchesHostname(normalizedHostname, domain)
+    (domain) => !matchesDomain(normalizedHostname, domain)
   );
   const withoutBlockingEntries = { ...settings, blacklist };
 
@@ -85,4 +112,22 @@ export function setSiteAllowed(
   }
 
   return withoutBlockingEntries;
+}
+
+/** `null` goes back to detecting the currency, so a rule for a parent domain has to go too. */
+export function setSiteCurrency(
+  settings: UserSettings,
+  hostname: string,
+  currency: string | null
+): UserSettings {
+  // "www.shop.com" and "shop.com" are one site to the user.
+  const site = normalizeDomain(hostname).replace(/^www\./u, "");
+  const siteCurrencies = Object.fromEntries(
+    Object.entries(settings.siteCurrencies).filter(([domain]) => currency !== null || !matchesDomain(hostname, domain))
+  );
+
+  return {
+    ...settings,
+    siteCurrencies: currency === null ? siteCurrencies : { ...siteCurrencies, [site]: currency },
+  };
 }

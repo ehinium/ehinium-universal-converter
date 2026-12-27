@@ -223,6 +223,7 @@ function getHiddenReason(source: HTMLElement): BadgeVisibilityReason | null {
   return null;
 }
 
+/** A price scrolled out of a box counts as anywhere inside it, because focusing it scrolls it there. */
 function isFullyClipped(source: HTMLElement, sourceRect: DOMRect): boolean {
   let current = composedParent(source);
   let depth = 0;
@@ -237,12 +238,14 @@ function isFullyClipped(source: HTMLElement, sourceRect: DOMRect): boolean {
     const clips = /(?:hidden|clip)/u.test(`${style.overflowX} ${style.overflowY}`);
     const clipsX = clips && style.overflowX !== "visible";
     const clipsY = clips && style.overflowY !== "visible";
-    if (clipsX || clipsY) {
+    const scrollsX = /(?:auto|scroll)/u.test(style.overflowX) && current.scrollWidth > current.clientWidth + 1;
+    const scrollsY = /(?:auto|scroll)/u.test(style.overflowY) && current.scrollHeight > current.clientHeight + 1;
+    if (clipsX || clipsY || scrollsX || scrollsY) {
       const clip = current.getBoundingClientRect();
-      const left = clipsX ? Math.max(visibleRect.left, clip.left) : visibleRect.left;
-      const right = clipsX ? Math.min(visibleRect.right, clip.right) : visibleRect.right;
-      const top = clipsY ? Math.max(visibleRect.top, clip.top) : visibleRect.top;
-      const bottom = clipsY ? Math.min(visibleRect.bottom, clip.bottom) : visibleRect.bottom;
+      const left = scrollsX ? clip.left : clipsX ? Math.max(visibleRect.left, clip.left) : visibleRect.left;
+      const right = scrollsX ? clip.right : clipsX ? Math.min(visibleRect.right, clip.right) : visibleRect.right;
+      const top = scrollsY ? clip.top : clipsY ? Math.max(visibleRect.top, clip.top) : visibleRect.top;
+      const bottom = scrollsY ? clip.bottom : clipsY ? Math.min(visibleRect.bottom, clip.bottom) : visibleRect.bottom;
       if (right <= left || bottom <= top) return true;
       visibleRect = new DOMRect(left, top, right - left, bottom - top);
     }
@@ -302,8 +305,18 @@ function decideVisibility(
   const sourceRect = record.source.getBoundingClientRect();
   const badgeRect = record.badge.getBoundingClientRect();
   if (!rectHasArea(sourceRect)) return { reason: "source-hidden", sourceRect, badgeRect, hitStack: [] };
-  if (!rectsIntersect(sourceRect, viewportRect())) {
-    return { reason: "source-outside-viewport", sourceRect, badgeRect, hitStack: [] };
+  const viewport = viewportRect();
+  if (!rectsIntersect(sourceRect, viewport)) {
+    // Badges one screen away stay in the Tab order, and focusing one scrolls the next ones into range.
+    // The rest is hidden, because every visible badge makes the browser's hit testing slower.
+    const nearby = new DOMRect(viewport.x, viewport.y - viewport.height, viewport.width, viewport.height * 3);
+    const staysReachable =
+      rectsIntersect(sourceRect, nearby) &&
+      !rectsIntersect(badgeRect, viewport) &&
+      !isFullyClipped(record.source, sourceRect) &&
+      !overlays.some(({ semanticType, element }) =>
+        semanticType === "aria-modal" && !containsComposed(element, record.source));
+    return { reason: staysReachable ? "visible" : "source-outside-viewport", sourceRect, badgeRect, hitStack: [] };
   }
   if (isFullyClipped(record.source, sourceRect)) {
     return { reason: "source-clipped", sourceRect, badgeRect, hitStack: [] };
@@ -328,7 +341,8 @@ function decideVisibility(
 }
 
 function applyVisibility(record: BadgeRecord, reason: BadgeVisibilityReason): void {
-  const visible = reason === "visible";
+  // Focusing a price scrolls it out from under a fixed bar; hiding it on the way would drop the focus.
+  const visible = reason === "visible" || (reason === "covered-by-overlay" && record.badge.matches(":focus"));
   record.previousReason = record.reason;
   record.reason = reason;
   record.visible = visible;

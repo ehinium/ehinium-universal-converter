@@ -37,7 +37,6 @@ function component(iranianBridgeStatus: IranianBridgeStatus) {
   return createElement(RateStatus, {
     status: status(iranianBridgeStatus),
     isRefreshing: false,
-    disabled: false,
     onRefresh: () => {
       refreshCalls += 1;
     },
@@ -49,16 +48,16 @@ const globalLines = document.querySelectorAll(
   '[aria-label="Exchange rate status"] > span:last-child > span'
 );
 const iranianLines = document.querySelectorAll(
-  '[aria-label="Iranian rate status"] > span:last-child > span'
+  '[aria-label="Toman rate status"] > span:last-child > span'
 );
 expectEqual(globalLines.length, 2, "settings global status has two lines");
 expectEqual(iranianLines.length, 2, "settings Iranian status has two lines");
 expectEqual(globalLines[0]?.className, iranianLines[0]?.className, "settings primary typography matches");
 expectEqual(globalLines[1]?.className, iranianLines[1]?.className, "settings secondary typography matches");
 expect(iranianLines[0]?.textContent?.startsWith("Updated "), "settings Iranian update time");
-expectEqual(iranianLines[1]?.textContent, "Ehinium source", "settings Iranian source");
+expectEqual(iranianLines[1]?.textContent, "ehinium source", "settings Iranian source");
 expectEqual(
-  document.querySelector('[aria-label="Iranian rate status"]')?.textContent?.includes("Iranian rate"),
+  document.querySelector('[aria-label="Toman rate status"]')?.textContent?.includes("Toman rate"),
   false,
   "settings fresh status omits Iranian prefix"
 );
@@ -70,29 +69,29 @@ expectEqual(refreshCalls, 1, "settings refresh behavior is unchanged");
 
 await view.rerender(component({ state: "stale", updatedAt }));
 expect(
-  document.querySelectorAll('[aria-label="Iranian rate status"] > span:last-child > span')[0]?.textContent?.startsWith("Updated "),
+  document.querySelectorAll('[aria-label="Toman rate status"] > span:last-child > span')[0]?.textContent?.startsWith("Updated "),
   "settings stale status keeps update time"
 );
 expectEqual(
-  document.querySelectorAll('[aria-label="Iranian rate status"] > span:last-child > span')[1]?.textContent,
-  "Cached Ehinium source",
+  document.querySelectorAll('[aria-label="Toman rate status"] > span:last-child > span')[1]?.textContent,
+  "Cached ehinium source",
   "settings stale source"
 );
 
 await view.rerender(component({ state: "loading" }));
 expectEqual(
-  document.querySelector('[aria-label="Iranian rate status"]')?.textContent,
-  "Loading Iranian rate...",
+  document.querySelector('[aria-label="Toman rate status"]')?.textContent,
+  "Loading Toman rate…",
   "settings loading copy"
 );
 
 for (const [state, copy] of [
-  ["unavailable", "Iranian rate unavailable"],
-  ["misconfigured", "Iranian rate configuration unavailable"],
+  ["unavailable", "Toman rate isn't available"],
+  ["misconfigured", "Toman rate isn't available"],
 ] as const) {
   await view.rerender(component({ state }));
   expect(
-    document.querySelector('[aria-label="Iranian rate status"]')?.textContent?.includes(copy),
+    document.querySelector('[aria-label="Toman rate status"]')?.textContent?.includes(copy),
     `settings ${state} copy remains visible`
   );
 }

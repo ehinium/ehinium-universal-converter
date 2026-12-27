@@ -1,0 +1,563 @@
+{
+  "languageCode": {
+    "message": "en"
+  },
+  "direction": {
+    "message": "ltr"
+  },
+  "extensionName": {
+    "message": "EUC: Automatic Currency & Unit Converter"
+  },
+  "extensionDescription": {
+    "message": "Automatically convert prices, currencies, and measurement units while browsing the web."
+  },
+  "extensionProductName": {
+    "message": "ehinium Universal Converter"
+  },
+  "settingsPageTitle": {
+    "message": "ehinium Universal Converter Settings"
+  },
+  "contextMenuTitle": {
+    "message": "Convert with ehinium Universal Converter"
+  },
+  "clickToCopy": {
+    "message": "Click to copy"
+  },
+  "pressEnterToCopy": {
+    "message": "Press Enter to copy"
+  },
+  "badgeLabel": {
+    "message": "$1 is $2. Click to copy."
+  },
+  "badgeLabelPlain": {
+    "message": "$1. Click to copy."
+  },
+  "tomanAmount": {
+    "message": "$1 IRT"
+  },
+  "copy": {
+    "message": "Copy"
+  },
+  "copied": {
+    "message": "Copied"
+  },
+  "copyFailed": {
+    "message": "Copy failed"
+  },
+  "resultCopied": {
+    "message": "$1. Copied."
+  },
+  "resultNotCopied": {
+    "message": "$1. Couldn't copy it."
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "loadingSettings": {
+    "message": "Loading settings…"
+  },
+  "settingsNotLoaded": {
+    "message": "Settings couldn't be loaded"
+  },
+  "reopenPopup": {
+    "message": "Close this window and open it again."
+  },
+  "reloadSettingsPage": {
+    "message": "Reload this page to try again."
+  },
+  "back": {
+    "message": "Back"
+  },
+  "convertPricesTo": {
+    "message": "Convert prices to"
+  },
+  "pageConversion": {
+    "message": "Page conversion"
+  },
+  "convert": {
+    "message": "Convert"
+  },
+  "rulesKept": {
+    "message": "Your website rules are kept for when you turn it back on."
+  },
+  "pageNotSupported": {
+    "message": "Browser pages, files and extension stores can't be converted."
+  },
+  "reloadToConvert": {
+    "message": "Reload this page to start converting it."
+  },
+  "notAvailableHere": {
+    "message": "Not available on this page"
+  },
+  "offEverywhere": {
+    "message": "Off on all sites"
+  },
+  "reloadPage": {
+    "message": "Reload page"
+  },
+  "turnOffEverywhere": {
+    "message": "Turn off on all sites"
+  },
+  "turnOn": {
+    "message": "Turn on"
+  },
+  "convertingEverything": {
+    "message": "Converting prices and units"
+  },
+  "convertingCurrencies": {
+    "message": "Converting prices only"
+  },
+  "convertingUnits": {
+    "message": "Converting units only"
+  },
+  "shownOnHover": {
+    "message": "$1, shown on hover"
+  },
+  "offNotAllowed": {
+    "message": "Off. This site isn't on your allowed list."
+  },
+  "offByRule": {
+    "message": "Off by your rule for $1. Turning it on removes that rule."
+  },
+  "offHere": {
+    "message": "Off on this site"
+  },
+  "pricesHereAreIn": {
+    "message": "Prices here are in"
+  },
+  "siteCurrencyValue": {
+    "message": "Prices here are in: $1"
+  },
+  "siteCurrencyHint": {
+    "message": "For signs that several currencies share, such as $$ or kr."
+  },
+  "automatic": {
+    "message": "Automatic"
+  },
+  "reset": {
+    "message": "Reset"
+  },
+  "resetSiteCurrency": {
+    "message": "Reset to automatic"
+  },
+  "convertValue": {
+    "message": "Convert a value"
+  },
+  "valueExample": {
+    "message": "100 EUR or $1"
+  },
+  "converting": {
+    "message": "Converting…"
+  },
+  "typeAmount": {
+    "message": "Type an amount with its currency or unit."
+  },
+  "alreadyInCurrency": {
+    "message": "Already in $1."
+  },
+  "tomanLoadFailed": {
+    "message": "The Toman rate couldn't be loaded. Try again in a moment."
+  },
+  "ratesLoadFailed": {
+    "message": "Exchange rates couldn't be loaded. Try again in a moment."
+  },
+  "noRate": {
+    "message": "No $1 rate is available right now."
+  },
+  "alreadyInUnit": {
+    "message": "Already in your preferred unit."
+  },
+  "addCurrencyOrUnit": {
+    "message": "Add a currency or unit, such as 100 EUR or $1."
+  },
+  "notConvertible": {
+    "message": "That isn't a value we can convert. Try 100 EUR or $1."
+  },
+  "tryAgain": {
+    "message": "Try again"
+  },
+  "trying": {
+    "message": "Trying…"
+  },
+  "justNow": {
+    "message": "just now"
+  },
+  "updatedAge": {
+    "message": "Updated $1"
+  },
+  "ratesUpdatedAge": {
+    "message": "Rates updated $1"
+  },
+  "tomanUpdatedAge": {
+    "message": "Toman rate updated $1"
+  },
+  "updatedTimeUnknown": {
+    "message": "Updated time unavailable"
+  },
+  "refreshFailedSavedRates": {
+    "message": "Couldn't refresh exchange rates. Using saved rates."
+  },
+  "ratesNotLoaded": {
+    "message": "Couldn't load exchange rates."
+  },
+  "tomanUnavailableNow": {
+    "message": "Toman rate isn't available right now."
+  },
+  "loadingTomanRate": {
+    "message": "Loading Toman rate…"
+  },
+  "tomanRefreshFailed": {
+    "message": "Couldn't refresh the Toman rate. Using the saved rate."
+  },
+  "ratesFailed": {
+    "message": "Failed to load rates"
+  },
+  "usingCachedRates": {
+    "message": "Using cached rates"
+  },
+  "tryRefreshing": {
+    "message": "Try refreshing again"
+  },
+  "notLoadedYet": {
+    "message": "Not loaded yet"
+  },
+  "ratesDated": {
+    "message": "Rates dated $1"
+  },
+  "rateSource": {
+    "message": "$1 source"
+  },
+  "cachedRateSource": {
+    "message": "Cached $1 source"
+  },
+  "tomanUnavailable": {
+    "message": "Toman rate isn't available"
+  },
+  "rateStatusLabel": {
+    "message": "Exchange rate status"
+  },
+  "tomanStatusLabel": {
+    "message": "Toman rate status"
+  },
+  "refresh": {
+    "message": "Refresh"
+  },
+  "refreshing": {
+    "message": "Refreshing…"
+  },
+  "saveFailed": {
+    "message": "Your last change wasn't saved. Try again."
+  },
+  "saveFailedQuota": {
+    "message": "Your last change wasn't saved. Browser sync has a size limit, so try again in a minute or shorten your website lists."
+  },
+  "somethingWrong": {
+    "message": "Something went wrong."
+  },
+  "searchCurrencies": {
+    "message": "Search currencies"
+  },
+  "searchPlaceholder": {
+    "message": "Search by code or name"
+  },
+  "currencies": {
+    "message": "Currencies"
+  },
+  "commonCurrencies": {
+    "message": "Common"
+  },
+  "favorites": {
+    "message": "Favorites"
+  },
+  "favoriteCurrency": {
+    "message": "Favorite: $1"
+  },
+  "moreCurrencies": {
+    "message": "More currencies"
+  },
+  "foundCount": {
+    "message": "$1 found"
+  },
+  "noCurrencyMatches": {
+    "message": "No currency matches “$1”. Try a code such as EUR."
+  },
+  "tomanName": {
+    "message": "Iranian Toman"
+  },
+  "chooseTargetCurrency": {
+    "message": "Choose a target currency"
+  },
+  "setupTitle": {
+    "message": "Does this look right?"
+  },
+  "setupText": {
+    "message": "EUC converts the prices and measurements on web pages to these."
+  },
+  "convertMeasurementsTo": {
+    "message": "Convert measurements to"
+  },
+  "looksRight": {
+    "message": "Looks right"
+  },
+  "setupDoneTitle": {
+    "message": "You're all set"
+  },
+  "setupDoneText": {
+    "message": "Open a page with prices, or reload one that's already open. To change this later, open EUC from the Extensions menu in the toolbar and choose Settings."
+  },
+  "allSettings": {
+    "message": "See all settings"
+  },
+  "settingsForProduct": {
+    "message": "for ehinium Universal Converter"
+  },
+  "settingsSections": {
+    "message": "Settings sections"
+  },
+  "saving": {
+    "message": "Saving…"
+  },
+  "allChangesSaved": {
+    "message": "All changes saved"
+  },
+  "rulesNotSaved": {
+    "message": "Website rules not saved yet"
+  },
+  "general": {
+    "message": "General"
+  },
+  "units": {
+    "message": "Units"
+  },
+  "websiteRules": {
+    "message": "Website rules"
+  },
+  "appearance": {
+    "message": "Appearance"
+  },
+  "about": {
+    "message": "About"
+  },
+  "convertWebPages": {
+    "message": "Convert web pages"
+  },
+  "convertWebPagesHint": {
+    "message": "Shows converted prices and measurements as you browse."
+  },
+  "whatToConvert": {
+    "message": "What to convert"
+  },
+  "both": {
+    "message": "Both"
+  },
+  "targetCurrency": {
+    "message": "Target currency"
+  },
+  "targetCurrencyHint": {
+    "message": "Prices are converted to this currency."
+  },
+  "priceFormat": {
+    "message": "Price format"
+  },
+  "priceFormatHint": {
+    "message": "For prices on pages. Hovering and copying always give the full number."
+  },
+  "formatExact": {
+    "message": "Exact"
+  },
+  "formatWhole": {
+    "message": "Rounded"
+  },
+  "formatShort": {
+    "message": "Short"
+  },
+  "exchangeRates": {
+    "message": "Exchange rates"
+  },
+  "exchangeRatesHint": {
+    "message": "Loaded when a price needs them, then reused for 30 minutes."
+  },
+  "unitsHint": {
+    "message": "An exact unit always wins over the measurement system."
+  },
+  "measurementSystem": {
+    "message": "Measurement system"
+  },
+  "measurementSystemHint": {
+    "message": "Auto converts metric to imperial and imperial to metric."
+  },
+  "auto": {
+    "message": "Auto"
+  },
+  "metric": {
+    "message": "Metric"
+  },
+  "imperial": {
+    "message": "Imperial"
+  },
+  "length": {
+    "message": "Length"
+  },
+  "weight": {
+    "message": "Weight"
+  },
+  "temperature": {
+    "message": "Temperature"
+  },
+  "unitMm": {
+    "message": "Millimeters (mm)"
+  },
+  "unitCm": {
+    "message": "Centimeters (cm)"
+  },
+  "unitM": {
+    "message": "Meters (m)"
+  },
+  "unitKm": {
+    "message": "Kilometers (km)"
+  },
+  "unitIn": {
+    "message": "Inches (in)"
+  },
+  "unitFt": {
+    "message": "Feet (ft)"
+  },
+  "unitYd": {
+    "message": "Yards (yd)"
+  },
+  "unitMi": {
+    "message": "Miles (mi)"
+  },
+  "unitMg": {
+    "message": "Milligrams (mg)"
+  },
+  "unitG": {
+    "message": "Grams (g)"
+  },
+  "unitKg": {
+    "message": "Kilograms (kg)"
+  },
+  "unitOz": {
+    "message": "Ounces (oz)"
+  },
+  "unitLb": {
+    "message": "Pounds (lb)"
+  },
+  "unitC": {
+    "message": "Celsius (°C)"
+  },
+  "unitF": {
+    "message": "Fahrenheit (°F)"
+  },
+  "websiteRulesHint": {
+    "message": "One site per line. Subdomains are included."
+  },
+  "neverConvertOn": {
+    "message": "Never convert on these sites"
+  },
+  "onlyConvertOn": {
+    "message": "Only convert on these sites"
+  },
+  "blockedStayOff": {
+    "message": "These sites stay off even if the list below allows them."
+  },
+  "popupSitesAppear": {
+    "message": "Sites you turn off in the popup appear here."
+  },
+  "otherSitesOff": {
+    "message": "Every other site is off."
+  },
+  "leaveEmpty": {
+    "message": "Leave empty to convert on every site."
+  },
+  "oneSite": {
+    "message": "1 site"
+  },
+  "siteCount": {
+    "message": "$1 sites"
+  },
+  "sitesNotSaved": {
+    "message": "Not saved: $1. Use an address such as example.com."
+  },
+  "moreSitesNotSaved": {
+    "message": "Not saved: $1 and $2 more. Use an address such as example.com."
+  },
+  "theme": {
+    "message": "Theme"
+  },
+  "themeHint": {
+    "message": "For the popup and this page."
+  },
+  "themeSystem": {
+    "message": "System"
+  },
+  "themeLight": {
+    "message": "Light"
+  },
+  "themeDark": {
+    "message": "Dark"
+  },
+  "themeNotSaved": {
+    "message": "The theme wasn't saved. Try again."
+  },
+  "badgeStyle": {
+    "message": "Badge style"
+  },
+  "badgeStyleHint": {
+    "message": "How converted values look on a page. Compact is smaller, Minimal is underlined text."
+  },
+  "styleDefault": {
+    "message": "Default"
+  },
+  "styleCompact": {
+    "message": "Compact"
+  },
+  "styleMinimal": {
+    "message": "Minimal"
+  },
+  "badgeVisibility": {
+    "message": "Badge visibility"
+  },
+  "badgeVisibilityHint": {
+    "message": "Show badges all the time, or only when you point at the original value."
+  },
+  "alwaysShow": {
+    "message": "Always show"
+  },
+  "showOnHover": {
+    "message": "Show on hover"
+  },
+  "version": {
+    "message": "Version"
+  },
+  "rateSources": {
+    "message": "Exchange rate sources"
+  },
+  "rateSourcesText": {
+    "message": "Frankfurter and Fawaz"
+  },
+  "madeBy": {
+    "message": "Made by Ehsan Rabipour"
+  },
+  "email": {
+    "message": "Email"
+  },
+  "telegram": {
+    "message": "Telegram"
+  },
+  "instagram": {
+    "message": "Instagram"
+  },
+  "project": {
+    "message": "Project"
+  },
+  "sourceCode": {
+    "message": "Source code"
+  },
+  "privacyPolicy": {
+    "message": "Privacy policy"
+  },
+  "opensNewTab": {
+    "message": "(opens in a new tab)"
+  }
+}
