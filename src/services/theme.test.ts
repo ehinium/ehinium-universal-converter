@@ -141,3 +141,16 @@ expectEqual(received[1], "system", "invalid storage change normalized");
 
 unsubscribe();
 expectEqual(listeners.size, 0, "theme storage listener cleanup");
+
+const firstPaintCopy = new Map<string, string>();
+Object.defineProperty(globalThis, "window", {
+  configurable: true,
+  value: { localStorage: { setItem: (key: string, value: string) => firstPaintCopy.set(key, value) } },
+});
+failRead = false;
+failWrite = false;
+await saveThemePreference("dark");
+expectEqual(firstPaintCopy.get(THEME_STORAGE_KEY), "dark", "saved theme is ready for the next first paint");
+storedValue = "light";
+await getThemePreference();
+expectEqual(firstPaintCopy.get(THEME_STORAGE_KEY), "light", "theme changed on another device replaces the copy");

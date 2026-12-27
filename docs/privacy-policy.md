@@ -2,7 +2,7 @@
 
 Effective date: TODO
 
-Ehinium Universal Converter is designed to convert supported fiat currencies and units directly in your browser.
+ehinium Universal Converter is designed to convert supported fiat currencies and units directly in your browser.
 
 ## Data We Do Not Collect
 

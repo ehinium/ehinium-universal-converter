@@ -6,12 +6,14 @@ import {
 import {
   removeExtensionOwnedTitles,
 } from "./hoverRegistry";
+import { t } from "../i18n";
 import type { BadgeStyle } from "../types/settings";
 import { markBadgeRemovalIntentional, markMovedByExtension } from "./badgeLifecycle";
 import {
   clearBadgeColorVariables,
   createProtectedBadgeHost,
   forgetBadgeHost,
+  inheritBadgeColor,
   setBadgeColorVariables,
 } from "./badgeHost";
 import { unregisterBadgeHost } from "./badgeHostRegistry";
@@ -36,9 +38,11 @@ export type UnitBadgeKey = {
 type BadgeIdentity = BadgeKey | UnitBadgeKey;
 
 export type BadgeColorContext = {
-  textColor: string;
-  backgroundColor: string;
   isSharedBackground: boolean;
+  /** The text colour of the badge's parent is readable where the badge lies. */
+  isParentColorReadable: boolean;
+  /** A tint of the text colour may be hard to read (gradient text, a page that tells no background) or off (a black price in a blue link). */
+  needsPill: boolean;
 };
 
 type ParsedColor = {
@@ -74,6 +78,33 @@ const PRICE_CONTAINER_SELECTOR = [
 ].join(", ");
 const BADGE_CLASS = "ehinium-converter-badge";
 
+const convertedColors = new Map<string, ParsedColor>();
+let colorCanvas: OffscreenCanvasRenderingContext2D | null = null;
+
+/**
+ * Colours that compute to another notation (oklch, lab, color(), color-mix):
+ * one canvas pixel gives their sRGB value. An unreadable value stays transparent.
+ */
+function convertCssColor(value: string): ParsedColor | null {
+  if (!value || typeof OffscreenCanvas !== "function") return null;
+  const known = convertedColors.get(value);
+  if (known) return known;
+
+  colorCanvas ??= new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+  if (!colorCanvas) return null;
+  colorCanvas.clearRect(0, 0, 1, 1);
+  colorCanvas.fillStyle = "transparent";
+  colorCanvas.fillStyle = value;
+  colorCanvas.fillRect(0, 0, 1, 1);
+  const [red, green, blue, alpha] = colorCanvas.getImageData(0, 0, 1, 1).data;
+  const color = { red, green, blue, alpha: alpha / 255 };
+
+  // A running colour transition gives a new value on every read.
+  if (convertedColors.size >= 500) convertedColors.clear();
+  convertedColors.set(value, color);
+  return color;
+}
+
 function parseCssColor(value: string): ParsedColor | null {
   const normalizedValue = value.trim().toLowerCase();
 
@@ -91,7 +122,7 @@ function parseCssColor(value: string): ParsedColor | null {
   );
 
   if (!match) {
-    return null;
+    return convertCssColor(normalizedValue);
   }
 
   const red = Number(match[1]);
@@ -116,16 +147,13 @@ function parseCssColor(value: string): ParsedColor | null {
   };
 }
 
-function formatRgb(color: ParsedColor): string {
-  return `rgb(${color.red}, ${color.green}, ${color.blue})`;
-}
-
-function formatRgba(color: ParsedColor, alpha: number): string {
-  return `rgba(${color.red}, ${color.green}, ${color.blue}, ${alpha})`;
-}
-
 function readComputedStyle(element: HTMLElement): CSSStyleDeclaration | null {
   return typeof getComputedStyle === "function" ? getComputedStyle(element) : null;
+}
+
+function readTextColor(element: HTMLElement): ParsedColor | null {
+  const style = readComputedStyle(element);
+  return style ? parseCssColor(style.color) : null;
 }
 
 function isVisuallyHidden(element: HTMLElement): boolean {
@@ -144,7 +172,8 @@ function isVisuallyHidden(element: HTMLElement): boolean {
 }
 
 function getEffectiveBackground(
-  element: HTMLElement
+  element: HTMLElement,
+  minimumAlpha = 0
 ): EffectiveBackground | null {
   let current: HTMLElement | null = element;
 
@@ -152,7 +181,7 @@ function getEffectiveBackground(
     const style = readComputedStyle(current);
     const color = style ? parseCssColor(style.backgroundColor) : null;
 
-    if (color && color.alpha > 0) {
+    if (color && color.alpha > 0 && color.alpha >= minimumAlpha) {
       return {
         element: current,
         color,
@@ -186,14 +215,6 @@ function areCloselyRelated(
   );
 }
 
-function getContextTextColor(color: ParsedColor): string {
-  return color.alpha >= 1 ? formatRgb(color) : formatRgba(color, color.alpha);
-}
-
-function getContextBackgroundColor(color: ParsedColor): string {
-  return formatRgba(color, 0.07);
-}
-
 /**
  * The colours an inserted badge takes from `sourceElement`. Reads computed
  * styles only, so a render pass can read every badge's before writing any.
@@ -206,29 +227,46 @@ export function readBadgeColorContext(
   return badgeParent ? getBadgeColorContext(sourceElement, badgeParent) : null;
 }
 
-export function applyBadgeColorContext(
-  badge: HTMLElement,
-  context: BadgeColorContext | null
-): void {
-  if (!context?.isSharedBackground) {
-    return;
-  }
-
-  const badgeStyle = (badge.getAttribute("data-ehinium-badge-style") as BadgeStyle | null) ?? "default";
-  setBadgeColorVariables(
-    badge,
-    context.textColor,
-    badgeStyle !== "minimal" ? context.backgroundColor : null
-  );
-}
-
 // The default badge tint over white, made opaque: the same look on a white
 // page, readable on a coloured one and on one the page changes later.
 const OPAQUE_BADGE_COLOR = "rgb(17, 24, 39)";
 const OPAQUE_BADGE_BACKGROUND = "rgb(237, 238, 240)";
 
+/**
+ * A badge inherits its text colour or brings its own background. It never keeps
+ * a copy of a page colour: a page that switches its theme would leave it behind.
+ * The minimal style has no pill, only a plain box.
+ */
+export function applyBadgeColorContext(
+  badge: HTMLElement,
+  context: BadgeColorContext | null
+): void {
+  const minimal = badge.getAttribute("data-ehinium-badge-style") === "minimal";
+
+  if (context?.isParentColorReadable && (minimal || (context.isSharedBackground && !context.needsPill))) {
+    inheritBadgeColor(badge);
+    return;
+  }
+  if (minimal && !context) return;
+
+  setBadgeColorVariables(badge, OPAQUE_BADGE_COLOR, minimal ? null : OPAQUE_BADGE_BACKGROUND);
+  // The text fill of gradient text is transparent and would win over the colour.
+  badge.style.setProperty("-webkit-text-fill-color", OPAQUE_BADGE_COLOR);
+  if (minimal) badge.style.backgroundColor = OPAQUE_BADGE_BACKGROUND;
+}
+
 function isLightColor(color: ParsedColor): boolean {
   return (0.2126 * color.red + 0.7152 * color.green + 0.0722 * color.blue) / 255 > 0.5;
+}
+
+/** WCAG contrast of `text` on an opaque `background`, with a plain 2.2 gamma. */
+function getContrast(text: ParsedColor, background: ParsedColor): number {
+  const [darker, lighter] = [text.alpha, 0].map((alpha) => {
+    const light = (channel: "red" | "green" | "blue") =>
+      ((text[channel] * alpha + background[channel] * (1 - alpha)) / 255) ** 2.2;
+    return 0.2126 * light("red") + 0.7152 * light("green") + 0.0722 * light("blue") + 0.05;
+  }).sort((a, b) => a - b);
+  return lighter / darker;
 }
 
 /**
@@ -241,14 +279,11 @@ export function refreshBadgeColorContext(badge: HTMLElement, sourceElement: HTML
   const badgeParent = badge.parentElement;
   if (!badgeParent) return;
   const context = getBadgeColorContext(sourceElement, badgeParent);
-  const sourceStyle = readComputedStyle(sourceElement);
-  const sourceColor = sourceStyle ? parseCssColor(sourceStyle.color) : null;
-  const minimal = badge.getAttribute("data-ehinium-badge-style") === "minimal";
-  if (context?.isSharedBackground && sourceColor && isLightColor(sourceColor)) {
-    setBadgeColorVariables(badge, context.textColor, minimal ? null : context.backgroundColor);
-    return;
-  }
-  setBadgeColorVariables(badge, OPAQUE_BADGE_COLOR, minimal ? null : OPAQUE_BADGE_BACKGROUND);
+  const sourceColor = readTextColor(sourceElement);
+  applyBadgeColorContext(badge, context && {
+    ...context,
+    isSharedBackground: context.isSharedBackground && !!sourceColor && isLightColor(sourceColor),
+  });
 }
 
 function normalizeAmount(amount: number): string {
@@ -286,43 +321,60 @@ export function getBadgeColorContext(
     return null;
   }
 
-  const sourceStyle = readComputedStyle(sourceElement);
-  const sourceColor = sourceStyle ? parseCssColor(sourceStyle.color) : null;
+  const sourceColor = readTextColor(sourceElement);
 
-  if (!sourceColor || sourceColor.alpha <= 0) {
+  if (!sourceColor) {
     return null;
   }
 
-  const sourceBackground = getEffectiveBackground(sourceElement);
-  const badgeBackground = getEffectiveBackground(badgeParent);
-
-  if (!sourceBackground || !badgeBackground) {
-    return {
-      textColor: getContextTextColor(sourceColor),
-      backgroundColor: getContextBackgroundColor(sourceColor),
-      isSharedBackground: false,
-    };
+  const badge = getEffectiveBackground(badgeParent);
+  const needsPill = sourceColor.alpha <= 0 || !badge;
+  // Inside the source, whatever is painted there lies behind both.
+  if (sourceElement === badgeParent) {
+    return { needsPill, isSharedBackground: true, isParentColorReadable: true };
   }
 
-  const isSharedBackground =
-    sourceBackground.element === badgeBackground.element ||
-    (colorsMatch(sourceBackground.color, badgeBackground.color) &&
-      areCloselyRelated(sourceBackground.element, badgeBackground.element));
+  const source = getEffectiveBackground(sourceElement);
+  const hasSameBackground =
+    !!source &&
+    !!badge &&
+    (source.element === badge.element ||
+      (colorsMatch(source.color, badge.color) && areCloselyRelated(source.element, badge.element)));
+  const backdrop = getEffectiveBackground(badgeParent, 0.5)?.color;
+  // The transparent colour of gradient text says nothing about the page behind it.
+  const sourceContrast = backdrop && sourceColor.alpha > 0 ? getContrast(sourceColor, backdrop) : Infinity;
+  // White text over a white page: something else is painted behind it (a gradient,
+  // a pseudo-element, a photo), behind the source alone or behind the badge too.
+  const isUnexplained = hasSameBackground && !!backdrop && sourceContrast < 1.5;
+  const parentColor = readTextColor(badgeParent);
+  // A pale price excuses pale text around it, unless the price lies on a background of its own.
+  const readableContrast = hasSameBackground ? Math.min(4.5, sourceContrast) : 4.5;
+  const parentContrast = backdrop && parentColor ? getContrast(parentColor, backdrop) : 0;
+  // A weak price in strong text: an orange price on a dark photo that no background colour
+  // tells about. The text's colour may then be one that nobody sees there.
+  const isPriceSuspect = hasSameBackground && sourceContrast < 5.5 && parentContrast > 2 * sourceContrast;
+
+  // A dark price on a light page, in text of another colour (Amazon: in a blue link).
+  // The pill looks the same as the price's own tint there.
+  const isPillAlike = !!backdrop && !!parentColor && isLightColor(backdrop) &&
+    sourceContrast > 12 && !colorsMatch(sourceColor, parentColor);
 
   return {
-    textColor: getContextTextColor(sourceColor),
-    backgroundColor: getContextBackgroundColor(sourceColor),
-    isSharedBackground,
+    needsPill: needsPill || isPillAlike,
+    isSharedBackground: hasSameBackground && sourceColor.alpha > 0 && !isUnexplained,
+    isParentColorReadable: !!parentColor && !isUnexplained && !isPriceSuspect &&
+      parentContrast >= readableContrast,
   };
 }
 
 export function createBadge(
   content: string,
   hoverContent: string,
-  badgeStyle: BadgeStyle = "default"
+  badgeStyle: BadgeStyle = "default",
+  copyValue = content
 ): HTMLElement {
   const ariaLabel = formatBadgeAriaLabel(hoverContent, content);
-  const badge = createProtectedBadgeHost(content, ariaLabel, hoverContent, badgeStyle);
+  const badge = createProtectedBadgeHost(content, ariaLabel, hoverContent, badgeStyle, copyValue);
 
   badge.classList.add(BADGE_CLASS);
   badge.setAttribute("data-ehinium-badge", "true");
@@ -341,10 +393,10 @@ function formatBadgeAriaLabel(hoverContent: string, fallback: string): string {
   const [source, converted] = hoverContent.split("→").map((part) => part.trim());
 
   if (source && converted) {
-    return `Convert ${source} to ${converted}. Click to copy.`;
+    return t("badgeLabel", source, converted);
   }
 
-  return `${fallback}. Click to copy.`;
+  return t("badgeLabelPlain", fallback);
 }
 
 function createPriceGroup(): HTMLElement {
@@ -471,17 +523,17 @@ export function getPriceContainer(anchor: HTMLElement): HTMLElement {
   );
 }
 
-export function badgeExists(anchor: HTMLElement, key: BadgeIdentity): boolean {
+export function findBadge(anchor: HTMLElement, key: BadgeIdentity): HTMLElement | null {
   const serializedKey = serializeBadgeKey(key);
   const priceContainer = getPriceContainer(anchor);
 
-  for (const badge of priceContainer.querySelectorAll(BADGE_SELECTOR)) {
+  for (const badge of priceContainer.querySelectorAll<HTMLElement>(BADGE_SELECTOR)) {
     if (isMatchingBadge(badge, serializedKey)) {
-      return true;
+      return badge;
     }
   }
 
-  return false;
+  return null;
 }
 
 export function markBadge(badge: HTMLElement, key: BadgeIdentity): void {

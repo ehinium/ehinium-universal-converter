@@ -12,8 +12,10 @@ import {
   parseCurrencies,
   type CurrencyMatch,
 } from "../utils/currencyParser";
+import { badgeRecordings, findOutdatedBadges, removeOutdatedBadges, removeSupersededBadges } from "./badgeSources";
 import { debugLog, type DebugEvent } from "./debug";
 import { renderConversions, type RenderConversionOptions } from "./domRenderer";
+import { takeOutdatedHoverSources } from "./hoverRegistry";
 import type { ScanRequest } from "./scanScheduler";
 import { collectTextNodesForScan } from "./scanRoots";
 import {
@@ -58,6 +60,7 @@ function getRenderOptionsBase(settings: UserSettings): Omit<
     targetLengthUnit: settings.targetLengthUnit,
     targetWeightUnit: settings.targetWeightUnit,
     targetTemperatureUnit: settings.targetTemperatureUnit,
+    numberFormat: settings.numberFormat,
   };
 }
 
@@ -139,6 +142,28 @@ export async function scanConversionRoots(
   settings: UserSettings,
   dependencies: ConversionScanDependencies = {}
 ): Promise<ConversionScanResult> {
+  const requested = request.roots ?? [document.body];
+  const outdated = findOutdatedBadges();
+  // The part that changed can be a fragment: a number beside its currency icon.
+  const wholePrices = [...new Set([...outdated.map(({ element }) => element), ...requested.flatMap(takeOutdatedHoverSources)])]
+    .filter((element) => element.isConnected && !requested.some((root) => root.contains(element)));
+  const roots = withOpenShadowRoots([...requested, ...wholePrices]);
+  const start = badgeRecordings();
+  try {
+    return await convertRoots(roots, request, settings, dependencies);
+  } finally {
+    // After rendering, so that a new value takes the place of the old one at once.
+    removeOutdatedBadges(outdated);
+    removeSupersededBadges(start);
+  }
+}
+
+async function convertRoots(
+  roots: Node[],
+  request: ScanRequest,
+  settings: UserSettings,
+  dependencies: ConversionScanDependencies
+): Promise<ConversionScanResult> {
   const collect =
     dependencies.collectTextNodesForScan ?? collectTextNodesForScan;
   const loadRates = dependencies.getExchangeRates ?? getExchangeRates;
@@ -146,8 +171,7 @@ export async function scanConversionRoots(
     dependencies.requestIranianBridgeRate ?? requestIranianBridgeRate;
   const render = dependencies.renderConversions ?? renderConversions;
   const writeDebug = dependencies.debugLog ?? debugLog;
-  const roots = withOpenShadowRoots(request.roots ?? [document.body]);
-  refreshPageCurrencyContext();
+  refreshPageCurrencyContext(settings.siteCurrencies);
   const perfDiagnosticsEnabled = typeof __EUC_PERF_DIAGNOSTICS__ !== "undefined" && __EUC_PERF_DIAGNOSTICS__;
   const textNodes = perfDiagnosticsEnabled
     ? await measurePerfAsync("candidate-discovery", () => collect(roots))

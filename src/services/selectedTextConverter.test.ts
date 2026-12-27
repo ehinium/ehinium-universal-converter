@@ -3,14 +3,17 @@ import type {
   IranianBridgeRate,
   NormalizedRatesResponse,
 } from "../types/rates";
+import { getUnitExample } from "../settings/manualFeedback";
 import type { UserSettings } from "../types/settings";
 import { defaultSettings } from "../utils/defaultSettings";
 import { formatConvertedCurrency } from "../utils/displayFormatting";
 import {
-  convertSelectedText,
   getManualConversion,
   type SelectedTextConversionDependencies,
 } from "./selectedTextConverter";
+
+const convertSelectedText = async (...args: Parameters<typeof getManualConversion>): Promise<string | null> =>
+  (await getManualConversion(...args))?.converted ?? null;
 
 const rates: ExchangeRates = {
   AED: 3.67,
@@ -133,6 +136,13 @@ const manualUnit = await getManualConversion(
 );
 expectEqual(manualUnit?.source, "10 kg", "manual unit source");
 expectEqual(manualUnit?.converted, "22.05 lb", "manual unit result");
+
+for (const unitSystem of ["auto", "metric", "imperial"] as const) {
+  const example = getUnitExample(settings({ unitSystem }));
+  if (!(await getManualConversion(example, settings({ unitSystem }), manualDependencies))) {
+    throw new Error(`the suggested ${example} should convert with ${unitSystem} units`);
+  }
+}
 
 const tinyManualCurrency = await getManualConversion(
   "2021.04 IRR",

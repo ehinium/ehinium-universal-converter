@@ -1,27 +1,18 @@
 html,
-body,
-#root {
-  width: 440px;
-  min-width: 440px;
-  max-width: 440px;
-  min-height: 0;
-  height: auto;
-  margin: 0;
-}
-
-html,
 body {
-  color: var(--foreground);
-  background: var(--background);
-}
-
-body {
-  overflow-x: hidden;
-  overflow-y: auto;
+  width: 360px;
 }
 
 .popup-shell {
-  width: 440px;
-  min-height: max-content;
-  overflow: visible;
+  display: flex;
+  min-height: 380px;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 16px 16px;
+}
+
+/* A fixed height makes the currency list scroll instead of the popup. */
+.popup-picker {
+  height: 400px;
+  gap: 8px;
 }

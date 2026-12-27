@@ -12,4 +12,10 @@ export const defaultSettings: UserSettings = {
   targetTemperatureUnit: "auto",
   whitelist: [],
   blacklist: [],
+  favoriteCurrencies: [],
+  siteCurrencies: {},
+  numberFormat: "exact",
 };
+
+/** Stored on a new install. People who never saved their settings keep the defaults above. */
+export const firstRunSettings: UserSettings = { ...defaultSettings, unitSystem: "metric" };

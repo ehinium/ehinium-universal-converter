@@ -96,9 +96,23 @@ document.body.innerHTML = "";
   badge.append(contamination);
   document.body.append(badge);
   badge.click();
-  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expectEqual(copied, "$12.69", "copy value comes from controller state");
-  expectEqual(badge.getAttribute("aria-label"), "Copied. Convert 597 TRY to $12.69. Click to copy.", "host exposes one authoritative accessible name");
+  expectEqual(badge.getAttribute("aria-label"), "Copied. $12.69", "host exposes one authoritative accessible name");
+}
+
+{
+  let copied = "";
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText(value: string) { copied = value; return Promise.resolve(); } },
+  });
+  const badge = createBadge("$12.3K", "€10,000 → $12,345.67", "default", "$12,345.67");
+  document.body.append(badge);
+  badge.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expectEqual(copied, "$12,345.67", "a shortened badge copies the exact price");
+  expectEqual(badge.getAttribute("aria-label"), "Copied. $12,345.67", "the announced text is the copied text");
 }
 
 {
@@ -109,7 +123,7 @@ document.body.innerHTML = "";
   legacy.innerHTML = "<font><font>$12.69</font></font>";
   document.body.append(legacy);
   registerLegacyBadgeAuthoritativeState(
-    legacy, "$12.69", "Convert 597 TRY to $12.69. Click to copy.", "597 TRY → $12.69"
+    legacy, "$12.69", "597 TRY is $12.69. Click to copy.", "597 TRY → $12.69"
   );
   reconcileBadgeHosts(document);
   expectEqual(legacy.isConnected, true, "owned legacy host migrates atomically in place");
@@ -123,7 +137,7 @@ document.body.innerHTML = "";
     value: { writeText(value: string) { migratedCopy = value; return Promise.resolve(); } },
   });
   legacy.click();
-  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve, 0));
   expectEqual(migratedCopy, "$12.69", "migrated legacy host preserves controller copy behavior");
 }
 

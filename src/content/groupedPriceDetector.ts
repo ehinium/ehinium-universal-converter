@@ -49,10 +49,20 @@ function groupedMatchFor(anchor: HTMLElement): GroupedPriceMatch | null {
   if (isInsideExcludedContent(anchor) || anchor.closest(HIDDEN_PRICE_SELECTOR)) {
     return null;
   }
+  return readGroupedPrice(anchor);
+}
+
+function readGroupedPrice(anchor: HTMLElement): GroupedPriceMatch | null {
   const symbolText = anchor.querySelector<HTMLElement>(".a-price-symbol")?.textContent ?? "";
   const currency = symbolText.trim() ? resolveCurrencySymbol(symbolText) : undefined;
   const amount = parseGroupedAmount(anchor);
   return currency && amount !== null ? { amount, currency, anchor } : null;
+}
+
+/** The split price around `element` as it reads now, also when it is already wrapped with its badge. */
+export function groupedPriceAround(element: Element): GroupedPriceMatch | null {
+  const anchor = element.closest<HTMLElement>(GROUPED_PRICE_SELECTOR);
+  return anchor && readGroupedPrice(anchor);
 }
 
 /** True when `element` sits in an `.a-price` that the grouped detector converts. */

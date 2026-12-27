@@ -3,6 +3,7 @@ import {
   formatIranianBridgeStatus,
   formatRateStatus,
   getIranianBridgeStatus,
+  getRateNotice,
   refreshRateStatus,
 } from "./rateStatus";
 
@@ -101,7 +102,7 @@ expectEqual(
     },
     now
   ),
-  ["Iranian rate", "Ehinium · Updated 20 minutes ago"],
+  ["Updated 20 minutes ago", "ehinium source"],
   "fresh Iranian status copy"
 );
 expectEqual(
@@ -109,21 +110,27 @@ expectEqual(
     state: "stale",
     refreshError: "Iranian rates refresh failed",
   }),
-  ["Iranian rate", "Cached rate · Refresh failed"],
+  ["Updated time unavailable", "Cached ehinium source"],
   "stale Iranian status copy"
 );
 expectEqual(
   formatIranianBridgeStatus({ state: "unavailable" }),
-  ["Iranian rate unavailable"],
+  ["Toman rate isn't available"],
   "unavailable Iranian status copy"
 );
 expectEqual(
   formatIranianBridgeStatus({ state: "misconfigured" }),
-  ["Iranian rate configuration unavailable"],
+  ["Toman rate isn't available"],
   "misconfigured Iranian status copy"
 );
 expectEqual(
   formatIranianBridgeStatus({ state: "not-required" }),
   [],
   "irrelevant Iranian status is hidden"
+);
+
+expectEqual(
+  getRateNotice({ ...loadedStatus, iranianBridgeStatus: { state: "loading" } }, now)?.text,
+  "Loading Toman rate…",
+  "the age of the other rates does not stand in for the Toman rate"
 );

@@ -14,6 +14,7 @@ export type TargetLengthUnit =
   | "mi";
 export type TargetWeightUnit = "auto" | "mg" | "g" | "kg" | "oz" | "lb";
 export type TargetTemperatureUnit = "auto" | "c" | "f";
+export type NumberFormat = "exact" | "whole" | "short";
 
 export type UserSettings = {
   targetCurrency: string;
@@ -27,4 +28,9 @@ export type UserSettings = {
   targetTemperatureUnit: TargetTemperatureUnit;
   whitelist: string[];
   blacklist: string[];
+  /** Pinned in the currency list, in the order they were starred. */
+  favoriteCurrencies: string[];
+  /** Site to the currency its shared signs, such as "$", stand for. */
+  siteCurrencies: Record<string, string>;
+  numberFormat: NumberFormat;
 };

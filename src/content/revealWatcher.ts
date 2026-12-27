@@ -85,6 +85,10 @@ function handleAttributeMutations(mutations: readonly MutationRecord[]): void {
   }, delay));
 }
 
+export function isContentRemembered(element: Element): boolean {
+  return watched.has(element);
+}
+
 /** Remembers hidden content that held a price or a measurement. */
 export function rememberHiddenContent(element: Element | null | undefined): void {
   if (!onReveal || !element || watched.has(element)) return;

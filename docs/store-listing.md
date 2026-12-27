@@ -2,7 +2,7 @@
 
 ## Product Name
 
-Ehinium Universal Converter
+ehinium Universal Converter
 
 ## Short Description
 
@@ -10,7 +10,7 @@ Automatically convert fiat currencies and common units on webpages, with a popup
 
 ## Detailed Description
 
-Ehinium Universal Converter helps you understand prices and measurements while browsing. It detects supported fiat currencies and common units on webpages and shows converted values inline or on hover, based on your settings.
+ehinium Universal Converter helps you understand prices and measurements while browsing. It detects supported fiat currencies and common units on webpages and shows converted values inline or on hover, based on your settings.
 
 The extension also includes a popup manual converter, selected-text context-menu conversion, click-to-copy badges, and per-site controls so you can enable or disable conversion behavior where you need it.
 

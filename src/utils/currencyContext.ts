@@ -8,7 +8,7 @@ import { fiatCurrencies } from "../data/currencies";
 export type CurrencyContext = {
   country?: string;
   currency?: string;
-  source: "structured-data" | "domain" | "path" | "language";
+  source: "structured-data" | "domain" | "path" | "language" | "user";
 };
 
 export type PageCurrencySignals = {

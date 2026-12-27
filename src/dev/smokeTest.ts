@@ -187,7 +187,7 @@ function init(): void {
     <div class="shell">
       <header class="hero">
         <div>
-          <p class="eyebrow">Ehinium engineering</p>
+          <p class="eyebrow">ehinium engineering</p>
           <h1>Currency pipeline smoke tests</h1>
           <p class="lede">Each case reports parser, conversion, and renderer stages independently. A correct parser match can no longer be overwritten by a downstream conversion or rendering failure.</p>
         </div>

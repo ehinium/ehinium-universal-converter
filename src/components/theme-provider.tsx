@@ -20,6 +20,8 @@ import { ThemeContext, type ThemeContextValue } from "./theme-context";
 const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";
 
 type ThemeProviderProps = {
+  /** The stored preference when it is already known, so the first paint uses the right theme. */
+  initialPreference?: ThemePreference;
   children: ReactNode;
 };
 
@@ -37,10 +39,11 @@ function systemPrefersDark(): boolean {
   return getSystemThemeQuery()?.matches ?? false;
 }
 
-export function ThemeProvider({ children }: ThemeProviderProps) {
-  const [preference, setPreference] = useState<ThemePreference>(
-    DEFAULT_THEME_PREFERENCE
-  );
+export function ThemeProvider({
+  initialPreference = DEFAULT_THEME_PREFERENCE,
+  children,
+}: ThemeProviderProps) {
+  const [preference, setPreference] = useState<ThemePreference>(initialPreference);
   const [prefersDark, setPrefersDark] = useState(systemPrefersDark);
   const resolvedTheme = resolveTheme(preference, prefersDark);
 
@@ -96,7 +99,9 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const updateThemePreference = useCallback(
     async (nextPreference: ThemePreference): Promise<boolean> => {
       setPreference(nextPreference);
-      return saveThemePreference(nextPreference);
+      const saved = await saveThemePreference(nextPreference);
+      if (!saved) setPreference(await getThemePreference());
+      return saved;
     },
     []
   );

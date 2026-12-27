@@ -123,12 +123,12 @@ const missingInputFetch = mockFetch(async () => {
 });
 await expectRejects(
   () => fetchEhiniumIranianRate({ apiUrl, token: "   ", fetchImpl: missingInputFetch }),
-  "Ehinium Iranian rates token is missing",
+  "ehinium Iranian rates token is missing",
   "missing token"
 );
 await expectRejects(
   () => fetchEhiniumIranianRate({ apiUrl: "  ", token, fetchImpl: missingInputFetch }),
-  "Ehinium Iranian rates API URL is missing",
+  "ehinium Iranian rates API URL is missing",
   "missing API URL"
 );
 expectEqual(missingInputFetchCalls, 0, "missing inputs fail before fetch");
@@ -141,7 +141,7 @@ for (const status of [401, 500]) {
         token,
         fetchImpl: mockFetch(async () => jsonResponse(validResponse, status)),
       }),
-    `Ehinium Iranian rates request failed with status ${status}`,
+    `ehinium Iranian rates request failed with status ${status}`,
     `HTTP ${status} failure`,
     token
   );
@@ -160,7 +160,7 @@ await expectRejects(
         },
       }) as unknown as Response),
     }),
-  "Ehinium Iranian rates returned invalid JSON",
+  "ehinium Iranian rates returned invalid JSON",
   "malformed JSON failure",
   token
 );
@@ -188,7 +188,7 @@ for (const [description, value] of invalidResponses) {
         token,
         fetchImpl: mockFetch(async () => jsonResponse(value)),
       }),
-    "Ehinium Iranian rates response is invalid",
+    "ehinium Iranian rates response is invalid",
     description,
     token
   );
@@ -204,7 +204,7 @@ await expectRejects(
         throw new Error(`network failure for ${secretToken}`);
       }),
     }),
-  "Ehinium Iranian rates request failed",
+  "ehinium Iranian rates request failed",
   "network error sanitization",
   secretToken
 );

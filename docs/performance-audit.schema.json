@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ehinium.dev/schemas/performance-audit-v1.json",
-  "title": "Ehinium performance audit v1",
+  "title": "ehinium performance audit v1",
   "type": "object",
   "required": ["schema", "audit", "environment", "extension", "modes", "comparisons", "warnings", "artifacts"],
   "properties": {

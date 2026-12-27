@@ -1,3 +1,4 @@
+import { SegmentedControl } from "../../components/SegmentedControl";
 import {
   Select,
   SelectContent,
@@ -5,53 +6,57 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select";
-import type { UserSettings } from "../../types/settings";
+import type { BadgeStyle, UserSettings } from "../../types/settings";
+import { t, type MessageKey } from "../../i18n";
+import { BadgePreview } from "./BadgePreview";
 import { OptionsSection } from "./OptionsSection";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsRow } from "./SettingsRow";
-import { settingsControlWidths } from "./settings-control-widths";
 import { ThemePreferenceControl } from "./ThemePreferenceControl";
 
 type AppearanceSectionProps = {
   settings: UserSettings;
-  disabled: boolean;
   onSettingChange: <K extends keyof UserSettings>(key: K, value: UserSettings[K]) => void;
 };
 
+const badgeStyles: ReadonlyArray<[BadgeStyle, MessageKey]> = [
+  ["default", "styleDefault"],
+  ["compact", "styleCompact"],
+  ["minimal", "styleMinimal"],
+];
+
 export function AppearanceSection({
   settings,
-  disabled,
   onSettingChange,
 }: AppearanceSectionProps) {
   return (
-    <OptionsSection
-      id="appearance"
-      title="Appearance"
-      description="Choose the interface theme and how inline conversion badges are displayed."
-    >
+    <OptionsSection id="appearance" title={t("appearance")}>
       <SettingsGroup>
-        <SettingsRow
-          label="Theme"
-          description="System follows your operating-system appearance."
-        >
+        <SettingsRow label={t("theme")} description={t("themeHint")}>
           <ThemePreferenceControl />
         </SettingsRow>
-        <SettingsRow label="Badge style" htmlFor="badge-style" controlClassName={settingsControlWidths.short}>
-          <Select value={settings.badgeStyle} disabled={disabled} onValueChange={(value) => onSettingChange("badgeStyle", value as UserSettings["badgeStyle"])}>
-            <SelectTrigger id="badge-style" className="w-full"><SelectValue>{settings.badgeStyle === "default" ? "Default" : settings.badgeStyle === "compact" ? "Compact" : "Minimal"}</SelectValue></SelectTrigger>
-            <SelectContent position="popper" collisionPadding={8} className="w-[var(--radix-select-trigger-width)]">
-              <SelectItem value="default">Default</SelectItem>
-              <SelectItem value="compact">Compact</SelectItem>
-              <SelectItem value="minimal">Minimal</SelectItem>
-            </SelectContent>
-          </Select>
+        <SettingsRow label={t("badgeStyle")} description={t("badgeStyleHint")} descriptionId="badge-style-description">
+          <div className="grid gap-1.5">
+            <SegmentedControl
+              items={badgeStyles.map(([value, label]) => ({ value, label: t(label) }))}
+              value={settings.badgeStyle}
+              ariaLabel={t("badgeStyle")}
+              ariaDescribedBy="badge-style-description"
+              onValueChange={(badgeStyle) => onSettingChange("badgeStyle", badgeStyle)}
+            />
+            <BadgePreview badgeStyle={settings.badgeStyle} />
+          </div>
         </SettingsRow>
-        <SettingsRow label="Badge visibility" htmlFor="badge-visibility" controlClassName={settingsControlWidths.short}>
-          <Select value={settings.badgeVisibility} disabled={disabled} onValueChange={(value) => onSettingChange("badgeVisibility", value as UserSettings["badgeVisibility"])}>
-            <SelectTrigger id="badge-visibility" className="w-full"><SelectValue>{settings.badgeVisibility === "always" ? "Always show" : "Show on hover"}</SelectValue></SelectTrigger>
+        <SettingsRow
+          label={t("badgeVisibility")}
+          description={t("badgeVisibilityHint")}
+          htmlFor="badge-visibility"
+        >
+          <Select value={settings.badgeVisibility} onValueChange={(value) => onSettingChange("badgeVisibility", value as UserSettings["badgeVisibility"])}>
+            <SelectTrigger id="badge-visibility" className="w-full" aria-describedby="badge-visibility-description"><SelectValue>{t(settings.badgeVisibility === "always" ? "alwaysShow" : "showOnHover")}</SelectValue></SelectTrigger>
             <SelectContent position="popper" collisionPadding={8} className="w-[var(--radix-select-trigger-width)]">
-              <SelectItem value="always">Always show</SelectItem>
-              <SelectItem value="hover">Show on hover</SelectItem>
+              <SelectItem value="always">{t("alwaysShow")}</SelectItem>
+              <SelectItem value="hover">{t("showOnHover")}</SelectItem>
             </SelectContent>
           </Select>
         </SettingsRow>

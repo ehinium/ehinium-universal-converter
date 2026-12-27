@@ -3,6 +3,7 @@ import { getTextNodes } from "./domScanner";
 import { collectCurrencyDomMatches, type CurrencyDomMatch } from "./currencyDomMatches";
 import {
   beginVisualSourceReconciliationBatch,
+  getVisualSourceReconciliationDiagnostics,
   canonicalizePriceCandidates,
   clearVisualSourceRegistry,
   discoverPriceCandidates,
@@ -136,6 +137,12 @@ function candidates(element: HTMLElement) {
   beginVisualSourceReconciliationBatch();
   expectEqual(reconcileCanonicalVisualSource(candidate), badge, "connected canonical badge is reused");
   expectEqual(duplicate.isConnected, false, "stale duplicate badge is removed");
+
+  // The price element stays when its amount changes; the old badge must not stay with it.
+  badge.remove();
+  beginVisualSourceReconciliationBatch();
+  reconcileCanonicalVisualSource(candidate);
+  expectEqual(getVisualSourceReconciliationDiagnostics().at(-1)?.existingRecordFound, false, "a removed badge is let go");
 }
 
 console.log("price candidate pipeline tests passed");

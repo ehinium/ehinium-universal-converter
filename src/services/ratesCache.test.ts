@@ -129,3 +129,16 @@ expectEqual(
   null,
   "cache for a different base is rejected"
 );
+
+stored.set("euc-rate-error-v1:JPY", now);
+expectEqual(
+  (await getCachedExchangeRateStatus("JPY")).lastErrorAt,
+  now,
+  "a failure on a page is reported by the popup and the settings page"
+);
+stored.set("euc-rate-error-v1:USD", 1);
+expectEqual(
+  (await getCachedExchangeRateStatus("USD")).lastErrorAt,
+  null,
+  "a failure older than the saved rates is over"
+);

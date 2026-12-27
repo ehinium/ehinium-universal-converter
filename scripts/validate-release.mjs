@@ -363,6 +363,9 @@ function validateManifest(manifest, entries, label) {
     addError(`${label} manifest description is missing`);
   }
 
+  // Chrome refuses to load an extension without the texts of its default language.
+  requireReferencedFile(entries, `_locales/${manifest.default_locale}/messages.json`, "default language texts");
+
   assertAllowedSet(manifest.permissions, allowedPermissions, `${label} permissions`);
   assertAllowedSet(
     manifest.host_permissions,

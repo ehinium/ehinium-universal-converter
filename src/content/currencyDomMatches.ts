@@ -52,6 +52,8 @@ export type CurrencyDomMatch = {
   clusterIndex?: number;
   /** Badge goes after this element (a currency icon after the number) instead of the anchor. */
   placementAfter?: HTMLElement;
+  /** The icon or label that gives a bare number its currency. */
+  currencyMarker?: Element;
   directNodeParserSucceeded: boolean;
   localCombinedScanAttempted: boolean;
   excludedExtensionFragmentCount: number;

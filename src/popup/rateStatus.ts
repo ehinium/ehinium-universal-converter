@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import type { ExchangeRateStatus } from "../services/rates";
 import type { RateProviderName } from "../types/rates";
 import type { IranianBridgeClientResult } from "../services/iranianBridgeClient";
@@ -30,19 +31,15 @@ const providerLabels: Record<RateProviderName, string> = {
   "frankfurter+fawaz": "Frankfurter + Fawaz",
 };
 
-function formatUpdatedAt(fetchedAt: number, now: number): string {
+function formatAge(fetchedAt: number, now: number): string {
   const elapsedMinutes = Math.max(0, Math.floor((now - fetchedAt) / 60000));
-
-  if (elapsedMinutes < 1) {
-    return "Updated just now";
-  }
-
-  if (elapsedMinutes < 60) {
-    return `Updated ${elapsedMinutes} minute${elapsedMinutes === 1 ? "" : "s"} ago`;
-  }
+  if (elapsedMinutes < 1) return t("justNow");
 
   const elapsedHours = Math.floor(elapsedMinutes / 60);
-  return `Updated ${elapsedHours} hour${elapsedHours === 1 ? "" : "s"} ago`;
+  const format = new Intl.RelativeTimeFormat(t("languageCode"));
+  if (elapsedMinutes < 60) return format.format(-elapsedMinutes, "minute");
+  if (elapsedHours < 48) return format.format(-elapsedHours, "hour");
+  return format.format(-Math.floor(elapsedHours / 24), "day");
 }
 
 export function getIranianBridgeStatus(
@@ -59,31 +56,19 @@ export function getIranianBridgeStatus(
   };
 }
 
+/** Two lines: how old the rate is, then where it comes from. */
 export function formatIranianBridgeStatus(
   status: IranianBridgeStatus,
   now = Date.now()
 ): string[] {
   if (status.state === "not-required") return [];
-  if (status.state === "loading") return ["Iranian rate", "Loading…"];
-  if (status.state === "unavailable") return ["Iranian rate unavailable"];
-  if (status.state === "misconfigured") {
-    return ["Iranian rate configuration unavailable"];
-  }
-  if (status.state === "stale") {
-    return [
-      "Iranian rate",
-      status.refreshError ? "Cached rate · Refresh failed" : "Cached rate",
-    ];
-  }
+  if (status.state === "loading") return [t("loadingTomanRate")];
+  if (status.state === "unavailable" || status.state === "misconfigured") return [t("tomanUnavailable")];
 
-  const updatedTime = status.updatedAt ? Date.parse(status.updatedAt) : NaN;
+  const updatedTime = Date.parse(status.updatedAt ?? "");
   return [
-    "Iranian rate",
-    `Ehinium · ${
-      Number.isFinite(updatedTime)
-        ? formatUpdatedAt(updatedTime, now)
-        : "Updated time unavailable"
-    }`,
+    Number.isFinite(updatedTime) ? t("updatedAge", formatAge(updatedTime, now)) : t("updatedTimeUnknown"),
+    t(status.state === "stale" ? "cachedRateSource" : "rateSource", "ehinium"),
   ];
 }
 
@@ -93,21 +78,58 @@ export function formatRateStatus(
 ): string[] {
   if (status.lastErrorAt !== null) {
     return [
-      "Failed to load rates",
-      status.response ? "Using cached rates" : "Try refreshing again",
+      t("ratesFailed"),
+      t(status.response ? "usingCachedRates" : "tryRefreshing"),
     ];
   }
 
   if (!status.response) {
-    return ["Not loaded yet"];
+    return [t("notLoadedYet")];
   }
 
   return [
     status.fetchedAt !== null
-      ? formatUpdatedAt(status.fetchedAt, now)
-      : `Rates dated ${status.response.date}`,
-    `${providerLabels[status.response.provider]} source`,
+      ? t("updatedAge", formatAge(status.fetchedAt, now))
+      : t("ratesDated", status.response.date),
+    t("rateSource", providerLabels[status.response.provider]),
   ];
+}
+
+export type RateNotice = {
+  text: string;
+  failed: boolean;
+};
+
+/** The one line the popup needs: how old the rates are, or what went wrong. */
+export function getRateNotice(
+  status: CombinedRateStatus,
+  now = Date.now()
+): RateNotice | null {
+  const iranianRate = status.iranianBridgeStatus ?? notRequiredIranianBridgeStatus;
+
+  if (status.lastErrorAt !== null) {
+    return {
+      text: t(status.response ? "refreshFailedSavedRates" : "ratesNotLoaded"),
+      failed: true,
+    };
+  }
+
+  if (iranianRate.state === "unavailable" || iranianRate.state === "misconfigured") {
+    return { text: t("tomanUnavailableNow"), failed: true };
+  }
+
+  if (iranianRate.state === "loading") return { text: t("loadingTomanRate"), failed: false };
+
+  const iranianUpdatedAt = Date.parse(iranianRate.updatedAt ?? "");
+  if (Number.isFinite(iranianUpdatedAt)) {
+    return iranianRate.refreshError
+      ? { text: t("tomanRefreshFailed"), failed: true }
+      : { text: t("tomanUpdatedAge", formatAge(iranianUpdatedAt, now)), failed: false };
+  }
+
+  return status.response && status.fetchedAt !== null
+    ? { text: t("ratesUpdatedAge", formatAge(status.fetchedAt, now)), failed: false }
+    : null;
 }
 
 export async function refreshRateStatus(

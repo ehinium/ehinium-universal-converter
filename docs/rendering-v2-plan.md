@@ -53,7 +53,7 @@ V2 should support detecting grouped price containers.
 - Never mutate original text
 - Never wrap original price
 - Never replace text nodes
-- Never parse inside Ehinium badges/tooltips
+- Never parse inside ehinium badges/tooltips
 - Prefer fewer correct conversions over many wrong conversions
 - False positives are worse than missed prices
 

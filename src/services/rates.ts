@@ -7,6 +7,7 @@ import { getErrorMessage, hasRates, normalizeBaseCurrency } from "./rateUtils";
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const STALE_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const RATE_CACHE_STORAGE_PREFIX = "euc-rate-cache-v1:";
+const RATE_ERROR_STORAGE_PREFIX = "euc-rate-error-v1:";
 
 type CachedRates = {
   response: NormalizedRatesResponse;
@@ -117,6 +118,27 @@ async function persistRateCache(base: string, cached: CachedRates): Promise<void
   }
 }
 
+/** Shared through storage: rates fail on a page, but the popup and the settings page report it. */
+async function rememberRateError(base: string): Promise<void> {
+  const failedAt = Date.now();
+  rateErrors.set(base, failedAt);
+  try {
+    await getLocalStorage()?.set({ [`${RATE_ERROR_STORAGE_PREFIX}${base}`]: failedAt });
+  } catch {
+    // The failure is still known in this context.
+  }
+}
+
+async function readRateError(base: string): Promise<number> {
+  try {
+    const key = `${RATE_ERROR_STORAGE_PREFIX}${base}`;
+    const failedAt = (await getLocalStorage()?.get(key))?.[key];
+    return typeof failedAt === "number" ? failedAt : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function hasEveryCanonicalFiatRate(response: NormalizedRatesResponse): boolean {
   return globalProviderFiatCurrencies.every(
     (currency) => response.rates[currency.code] !== undefined
@@ -172,7 +194,7 @@ export async function getExchangeRates(
     try {
       response = await getFawazRates(base);
     } catch (fawazError) {
-      rateErrors.set(base, Date.now());
+      await rememberRateError(base);
       // Rates a few days old convert far better than no conversion at all.
       if (cached && Date.now() - cached.fetchedAt <= STALE_CACHE_MAX_AGE_MS) {
         return cached.response;
@@ -216,7 +238,11 @@ export async function getCachedExchangeRateStatus(
 ): Promise<ExchangeRateStatus> {
   const base = normalizeBaseCurrency(baseCurrency);
   await hydrateRateCache(base, true);
-  return getExchangeRateStatus(base);
+  const status = getExchangeRateStatus(base);
+  const failedAt = await readRateError(base);
+  return failedAt > Math.max(status.fetchedAt ?? 0, status.lastErrorAt ?? 0)
+    ? { ...status, lastErrorAt: failedAt }
+    : status;
 }
 
 export function refreshExchangeRates(

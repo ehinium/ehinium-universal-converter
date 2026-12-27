@@ -1,5 +1,52 @@
 # Changelog
 
+## 2.0.0 - 2026-12-27
+
+### Added
+
+- Favorite currencies: star a currency in any currency list and it stays on top, in the order you starred it.
+- First-run setup: a new install opens one short question with US dollars and the metric system preselected. Existing users keep their settings and are not asked.
+- "Prices here are in" in the popup sets the currency of a website for signs that several currencies share, such as `$` or `kr`. It is remembered for that website, also applies to the right-click conversion and to "Convert a value", and has a Reset button.
+- Price format in the settings: exact, rounded, or short (`$12.3K`, in languages that have such a short form). The tooltip and copied text always have the exact price.
+- Persian interface with a right-to-left layout, set in Vazirmatn. The language follows the browser.
+- A live sample below "Badge style" in the settings shows how a converted value looks with each style.
+
+### Changed
+
+- Thousands and decimal separators follow the browser language, for example `1.336,26 $` in German. Digits stay Latin.
+- The popup starts with the target currency and the current website. Typing in it searches currencies straight away, the website line says why conversion is on or off, and "Turn off on all sites" is a separate button. The choice between currencies, units and both is now only on the settings page.
+- Scrollbars in the popup, the settings and the privacy page are thin, without arrows or a track.
+- The settings page saves without locking its controls, highlights the section you are in, and says when a change could not be saved, with the last saved value restored.
+- Currency search ranks exact codes first, ignores accents, matches several words such as `us dollar`, and picks with Enter.
+
+### Fixed
+
+- Website rules can be typed. Before, the box locked itself after the first character and saved that fragment as a rule, which could stop conversion on every website.
+- Website rules accept pasted addresses, ports and `*.` wildcards, and entries that are not a website are named instead of being saved.
+- A settings page left open no longer undoes changes made in the popup or in another tab.
+- Turning a subdomain back on no longer deletes the rule of its parent domain without notice.
+- Copy in the popup works on the first click, and failed copies on web pages are reported.
+- Changing a setting keeps keyboard focus where it was.
+- The page tooltip stays inside the window, follows the focused price, closes on Escape and when its price scrolls away, reads correctly on right-to-left pages, and shows above modal dialogs.
+- Prices below the visible part of a page can be reached with Tab.
+- The right-click conversion works with toman as the target and says when nothing could be converted.
+- The dark theme follows the theme setting instead of the operating system, and no longer flashes light first.
+- Switches and focus rings are easier to see, also in high-contrast mode.
+- Converted values are readable on dark websites that write their colors as `oklch()`, `lab()` or `color-mix()`, such as Supabase and other sites built with Tailwind CSS 4. They are also readable beside price tags with a gradient, in gradient text, and on dark pages that set no background color.
+- Converted values follow a website that switches between its light and dark theme after they were added. Before, they kept their first color and could become invisible.
+- Converted values that a page replaced no longer stay in memory, and a measurement that changes in place, such as `5 kg` to `6 kg`, no longer leaves its old converted value beside the new one.
+- Converted values keep up with pages that change in place:
+  - A row that is added, moved or dragged in a price list no longer takes away the converted value of another row.
+  - A value that changes inside a closed tab, or arrives there, is right when the tab opens.
+  - A price that turns into words, such as "Sold out", loses its converted value, also in the hover tooltip.
+  - A price split over several elements, as on Amazon, converts again when one part changes.
+  - A shortened title whose text is replaced no longer collects converted values.
+  - Conversion on hover shows the current price when it returns to an earlier one.
+  - A price that the page highlights keeps its converted value.
+  - A price whose currency is an icon beside the number converts again when the number changes.
+  - Several values in one text keep the order of the text, and web components that return to the page no longer have doubles.
+- Prices on separate lines of one paragraph each get their converted value. Before, only the last one did.
+
 ## 1.0.5 - 2026-11-30
 
 ### Fixed
@@ -85,7 +132,7 @@
 
 ### Added
 
-- Iranian Toman (`IRT`) as a selectable target, powered by the Ehinium rates bridge
+- Iranian Toman (`IRT`) as a selectable target, powered by the ehinium rates bridge
 - Automatic page conversion to IRT and popup conversion to and from Iranian currencies
 - Input recognition for IRR, Rial, Rials, ریال, Toman, TMN, تومان, and supported decorated aliases
 - Independent Iranian rate status and stale-cache fallback

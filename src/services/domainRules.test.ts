@@ -13,6 +13,9 @@ const baseSettings: UserSettings = {
   targetTemperatureUnit: "auto",
   whitelist: [],
   blacklist: [],
+  favoriteCurrencies: [],
+  siteCurrencies: {},
+  numberFormat: "exact",
 };
 
 function expect(value: boolean, expected: boolean, description: string): void {

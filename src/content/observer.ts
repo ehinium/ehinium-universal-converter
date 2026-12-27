@@ -1,13 +1,18 @@
 import { isInsideExcludedContent } from "./domExclusions";
-import { isHiddenOrDisconnectedRoot } from "./domScanner";
+import { parseCurrencies } from "../utils/currencyParser";
+import { parseUnits } from "../utils/unitParser";
+import { getHiddenPanel, isHiddenOrDisconnectedRoot } from "./domScanner";
 import { isProcessed } from "./processedNodes";
+import { isBadgeOutdated } from "./badgeSources";
 import { releaseProcessedSourceTree } from "./currencyMatchState";
 import type { MutationBatchDiagnostic } from "../types/diagnostics";
 import { consumeExtensionMove, handleBadgeLifecycleMutations, wasBadgeRemovedIntentionally } from "./badgeLifecycle";
 import { handleBadgeHostMutations } from "./badgeHost";
 import { reconcileAffectedBadgeHosts } from "./badgeHostRegistry";
 import { recordMutationBatch } from "./perfDiagnostics";
+import { isContentRemembered, rememberHiddenContent } from "./revealWatcher";
 import { getKnownShadowRoots, setShadowRootListener, shadowHostOf } from "./shadowRoots";
+import { hideTooltipOfRemovedOwner, updateTooltipOnScroll } from "./tooltip";
 
 const EUC_OWNED_SELECTOR = [
   '[data-ehinium-badge="true"]',
@@ -19,6 +24,7 @@ const EUC_OWNED_SELECTOR = [
 ].join(", ");
 
 const BADGE_SELECTOR = '[data-ehinium-badge="true"]';
+const PRICE_GROUP_SELECTOR = '[data-ehinium-price-group="true"]';
 let stopActiveObserver: (() => void) | null = null;
 let nextMutationBatchId = 1;
 const mutationDiagnostics: MutationBatchDiagnostic[] = [];
@@ -141,11 +147,18 @@ function restoreAllowed(target: Node): boolean {
 function getMutationRoots(mutation: MutationRecord): Node[] {
   // A component rendering straight into its shadow root: the root has no parent element; its host decides.
   const scope = shadowHostOf(mutation.target) ?? mutation.target;
+  // A split price sits with its badge in a wrapper of ours; the page can still change the price.
+  const group = (scope instanceof Element ? scope : scope.parentElement)?.closest(PRICE_GROUP_SELECTOR);
+  if (group) {
+    const outdated = [...group.querySelectorAll<HTMLElement>(BADGE_SELECTOR)].some(isBadgeOutdated);
+    return outdated && group.parentElement ? [group.parentElement] : [];
+  }
   if (isEucOwnedNode(scope) || isInsideExcludedContent(scope)) {
     return [];
   }
 
   if (mutation.type === "characterData") {
+    rememberHiddenAddition(mutation.target);
     const parent = mutation.target.parentElement;
     return parent ? [parent] : [];
   }
@@ -162,10 +175,22 @@ function getMutationRoots(mutation: MutationRecord): Node[] {
   }
   // A price put back from a badge group is not new content.
   const added = [...mutation.addedNodes].filter((node) => !consumeExtensionMove(node) && isRelevantNode(node));
+  if (added.length < mutation.addedNodes.length) mutation.addedNodes.forEach(rememberHiddenAddition);
   if (added.length > MAX_ADDED_ROOTS_PER_MUTATION && isRelevantNode(mutation.target)) {
     return [mutation.target];
   }
   return added;
+}
+
+const MAX_PARSED_HIDDEN_TEXT = 20_000;
+
+/** Prices the page puts into a closed tab get their badges when it opens. */
+function rememberHiddenAddition(node: Node): void {
+  const panel = node.isConnected ? getHiddenPanel(node) : null;
+  if (!panel || isContentRemembered(panel) || isEucOwnedNode(node) || isInsideExcludedContent(node)) return;
+  const text = node.textContent ?? "";
+  if (!/\p{Nd}/u.test(text)) return;
+  if (text.length > MAX_PARSED_HIDDEN_TEXT || parseCurrencies(text).length > 0 || parseUnits(text).length > 0) rememberHiddenContent(panel);
 }
 
 function isRelevantNode(node: Node): boolean {
@@ -205,6 +230,7 @@ export function observeDomChanges(callback: (roots: Node[]) => void): () => void
       return;
     }
 
+    hideTooltipOfRemovedOwner();
     handleBadgeHostMutations(mutations);
     handleBadgeLifecycleMutations(mutations);
     reconcileAffectedBadgeHosts(mutations);
@@ -267,9 +293,13 @@ export function observeDomChanges(callback: (roots: Node[]) => void): () => void
     subtree: true,
   };
   observer.observe(document, options);
-  // Changes inside shadow roots do not reach an observer on the document.
-  for (const root of getKnownShadowRoots()) observer.observe(root, options);
-  setShadowRootListener((root) => observer.observe(root, options));
+  // Changes and scrolling inside shadow roots do not reach the document.
+  const watchShadowRoot = (root: ShadowRoot): void => {
+    observer.observe(root, options);
+    root.addEventListener("scroll", updateTooltipOnScroll, { capture: true, passive: true });
+  };
+  getKnownShadowRoots().forEach(watchShadowRoot);
+  setShadowRootListener(watchShadowRoot);
 
   const stop = (): void => {
     if (stopped) {

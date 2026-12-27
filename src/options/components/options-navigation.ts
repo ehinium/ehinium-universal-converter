@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { t } from "../../i18n";
 import { CircleDollarSign, Globe2, Info, Palette, Ruler, SlidersHorizontal } from "lucide-react";
 
 export type OptionsSectionId =
@@ -14,10 +15,10 @@ export const navigationItems: Array<{
   label: string;
   icon: LucideIcon;
 }> = [
-  { id: "general", label: "General", icon: SlidersHorizontal },
-  { id: "currencies", label: "Currencies", icon: CircleDollarSign },
-  { id: "units", label: "Units", icon: Ruler },
-  { id: "website-rules", label: "Website rules", icon: Globe2 },
-  { id: "appearance", label: "Appearance", icon: Palette },
-  { id: "about", label: "About", icon: Info },
+  { id: "general", label: t("general"), icon: SlidersHorizontal },
+  { id: "currencies", label: t("currencies"), icon: CircleDollarSign },
+  { id: "units", label: t("units"), icon: Ruler },
+  { id: "website-rules", label: t("websiteRules"), icon: Globe2 },
+  { id: "appearance", label: t("appearance"), icon: Palette },
+  { id: "about", label: t("about"), icon: Info },
 ];

@@ -7,6 +7,7 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { chromium, type BrowserContext, type CDPSession, type Page } from "playwright";
+import { closeSetupTab } from "./close-setup-tab";
 import type { PerformanceScenario, PerformanceScenarioContext, ScenarioStep } from "../performance-scenarios/types";
 import { defaultContractForUrl, modeRunCounts, observeWorkload, validateWorkload,
   type AuditWorkloadContract, type WorkloadObserved } from "./performance-workload";
@@ -345,6 +346,7 @@ async function setExtensionSettings(context: BrowserContext, enabled: boolean): 
   let worker = context.serviceWorkers()[0];
   if (!worker) worker = await context.waitForEvent("serviceworker", { timeout: 10000 });
   const extensionId = new URL(worker.url()).host;
+  await closeSetupTab(context);
   await worker.evaluate(async ({ enabledValue }) => {
     await chrome.storage.sync.set({ "euc-settings": { targetCurrency: "EUR", enabled: enabledValue, converterMode: "currencies",
       badgeStyle: "default", badgeVisibility: "always", unitSystem: "auto", targetLengthUnit: "auto",
@@ -706,7 +708,7 @@ export function markdown(report: Record<string, unknown>): string {
   const modes = report.modes as Record<AuditMode, { summary: Record<string, NumericSummary>; runs: Array<Record<string, unknown>>;
     measuredRunCount: number; validMeasuredRunCount: number; invalidMeasuredRunCount: number; excludedFromSummaryCount: number }>;
   const cell = (mode: AuditMode, path: string) => median(modes[mode].summary, path).toFixed(path.endsWith("cls") ? 3 : 1);
-  const lines = ["# Ehinium Performance Audit", "", "## Environment", "", `- Started: ${String((report.audit as Record<string, unknown>).startedAt)}`,
+  const lines = ["# ehinium Performance Audit", "", "## Environment", "", `- Started: ${String((report.audit as Record<string, unknown>).startedAt)}`,
     `- Chromium: ${String((report.environment as Record<string, unknown>).chromiumVersion)}`, `- OS: ${platform()} ${release()}`, "", "## Summary", "",
     "| Metric | Baseline | Extension disabled | Extension enabled | Diagnostics | Enabled delta |", "| --- | ---: | ---: | ---: | ---: | ---: |"];
   for (const [label, path] of [["Load event (ms)", "cold.navigation.loadEventEnd"], ["FCP (ms)", "cold.paint.fcp"], ["LCP (ms)", "cold.paint.lcp"],

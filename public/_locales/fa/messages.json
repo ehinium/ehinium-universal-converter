@@ -1,0 +1,563 @@
+{
+  "languageCode": {
+    "message": "fa"
+  },
+  "direction": {
+    "message": "rtl"
+  },
+  "extensionName": {
+    "message": "EUC: تبدیل خودکار ارز و واحد"
+  },
+  "extensionDescription": {
+    "message": "قیمت‌ها، ارزها و واحدهای اندازه‌گیری را هنگام وب‌گردی به‌طور خودکار تبدیل می‌کند."
+  },
+  "extensionProductName": {
+    "message": "ehinium Universal Converter"
+  },
+  "settingsPageTitle": {
+    "message": "تنظیمات ehinium Universal Converter"
+  },
+  "contextMenuTitle": {
+    "message": "تبدیل با ehinium Universal Converter"
+  },
+  "clickToCopy": {
+    "message": "برای کپی کلیک کنید"
+  },
+  "pressEnterToCopy": {
+    "message": "برای کپی Enter را بزنید"
+  },
+  "badgeLabel": {
+    "message": "$1 برابر است با $2. برای کپی کلیک کنید."
+  },
+  "badgeLabelPlain": {
+    "message": "$1. برای کپی کلیک کنید."
+  },
+  "tomanAmount": {
+    "message": "$1 تومان"
+  },
+  "copy": {
+    "message": "کپی"
+  },
+  "copied": {
+    "message": "کپی شد"
+  },
+  "copyFailed": {
+    "message": "کپی نشد"
+  },
+  "resultCopied": {
+    "message": "$1\nکپی شد."
+  },
+  "resultNotCopied": {
+    "message": "$1\nکپی نشد."
+  },
+  "settings": {
+    "message": "تنظیمات"
+  },
+  "loadingSettings": {
+    "message": "در حال بارگیری تنظیمات…"
+  },
+  "settingsNotLoaded": {
+    "message": "تنظیمات بارگیری نشد"
+  },
+  "reopenPopup": {
+    "message": "این پنجره را ببندید و دوباره باز کنید."
+  },
+  "reloadSettingsPage": {
+    "message": "صفحه را دوباره بارگیری کنید."
+  },
+  "back": {
+    "message": "بازگشت"
+  },
+  "convertPricesTo": {
+    "message": "تبدیل قیمت‌ها به"
+  },
+  "pageConversion": {
+    "message": "تبدیل صفحه"
+  },
+  "convert": {
+    "message": "تبدیل"
+  },
+  "rulesKept": {
+    "message": "قانون‌های سایت‌ها حفظ می‌شود تا دوباره روشنش کنید."
+  },
+  "pageNotSupported": {
+    "message": "صفحه‌های مرورگر، فایل‌ها و فروشگاه‌های افزونه تبدیل نمی‌شوند."
+  },
+  "reloadToConvert": {
+    "message": "برای شروع تبدیل، صفحه را دوباره بارگیری کنید."
+  },
+  "notAvailableHere": {
+    "message": "در این صفحه کار نمی‌کند"
+  },
+  "offEverywhere": {
+    "message": "در همهٔ سایت‌ها خاموش است"
+  },
+  "reloadPage": {
+    "message": "بارگیری دوباره"
+  },
+  "turnOffEverywhere": {
+    "message": "خاموش کردن در همهٔ سایت‌ها"
+  },
+  "turnOn": {
+    "message": "روشن کردن"
+  },
+  "convertingEverything": {
+    "message": "قیمت‌ها و واحدها تبدیل می‌شوند"
+  },
+  "convertingCurrencies": {
+    "message": "فقط قیمت‌ها تبدیل می‌شوند"
+  },
+  "convertingUnits": {
+    "message": "فقط واحدها تبدیل می‌شوند"
+  },
+  "shownOnHover": {
+    "message": "$1؛ نتیجه با بردن نشانگر روی آن‌ها دیده می‌شود"
+  },
+  "offNotAllowed": {
+    "message": "خاموش است. این سایت در فهرست مجاز شما نیست."
+  },
+  "offByRule": {
+    "message": "با قانون شما برای $1 خاموش است. اگر روشنش کنید، آن قانون حذف می‌شود."
+  },
+  "offHere": {
+    "message": "در این سایت خاموش است"
+  },
+  "pricesHereAreIn": {
+    "message": "ارز قیمت‌های این سایت"
+  },
+  "siteCurrencyValue": {
+    "message": "ارز قیمت‌های این سایت: $1"
+  },
+  "siteCurrencyHint": {
+    "message": "برای نشانه‌هایی که بین چند ارز مشترک‌اند، مثل ‎$$ یا kr."
+  },
+  "automatic": {
+    "message": "خودکار"
+  },
+  "reset": {
+    "message": "بازنشانی"
+  },
+  "resetSiteCurrency": {
+    "message": "بازنشانی به خودکار"
+  },
+  "convertValue": {
+    "message": "تبدیل یک مقدار"
+  },
+  "valueExample": {
+    "message": "‎100 EUR یا ‎$1"
+  },
+  "converting": {
+    "message": "در حال تبدیل…"
+  },
+  "typeAmount": {
+    "message": "مقدار را همراه ارز یا واحدش بنویسید."
+  },
+  "alreadyInCurrency": {
+    "message": "این مقدار از قبل به $1 است."
+  },
+  "tomanLoadFailed": {
+    "message": "نرخ تومان بارگیری نشد. کمی بعد دوباره امتحان کنید."
+  },
+  "ratesLoadFailed": {
+    "message": "نرخ ارز بارگیری نشد. کمی بعد دوباره امتحان کنید."
+  },
+  "noRate": {
+    "message": "نرخ $1 فعلاً در دسترس نیست."
+  },
+  "alreadyInUnit": {
+    "message": "این مقدار از قبل به واحد دلخواه شماست."
+  },
+  "addCurrencyOrUnit": {
+    "message": "ارز یا واحد را هم بنویسید، مثل ‎100 EUR یا ‎$1."
+  },
+  "notConvertible": {
+    "message": "این مقدار تبدیل‌شدنی نیست. ‎100 EUR یا ‎$1 را امتحان کنید."
+  },
+  "tryAgain": {
+    "message": "تلاش دوباره"
+  },
+  "trying": {
+    "message": "در حال تلاش…"
+  },
+  "justNow": {
+    "message": "همین حالا"
+  },
+  "updatedAge": {
+    "message": "$1 به‌روز شد"
+  },
+  "ratesUpdatedAge": {
+    "message": "نرخ‌ها $1 به‌روز شد"
+  },
+  "tomanUpdatedAge": {
+    "message": "نرخ تومان $1 به‌روز شد"
+  },
+  "updatedTimeUnknown": {
+    "message": "زمان به‌روزرسانی معلوم نیست"
+  },
+  "refreshFailedSavedRates": {
+    "message": "نرخ ارز به‌روز نشد. از نرخ‌های ذخیره‌شده استفاده می‌شود."
+  },
+  "ratesNotLoaded": {
+    "message": "نرخ ارز بارگیری نشد."
+  },
+  "tomanUnavailableNow": {
+    "message": "نرخ تومان فعلاً در دسترس نیست."
+  },
+  "loadingTomanRate": {
+    "message": "در حال بارگیری نرخ تومان…"
+  },
+  "tomanRefreshFailed": {
+    "message": "نرخ تومان به‌روز نشد. از نرخ ذخیره‌شده استفاده می‌شود."
+  },
+  "ratesFailed": {
+    "message": "نرخ‌ها بارگیری نشد"
+  },
+  "usingCachedRates": {
+    "message": "از نرخ‌های ذخیره‌شده استفاده می‌شود"
+  },
+  "tryRefreshing": {
+    "message": "دوباره به‌روزرسانی کنید"
+  },
+  "notLoadedYet": {
+    "message": "هنوز بارگیری نشده"
+  },
+  "ratesDated": {
+    "message": "نرخ‌های تاریخ $1"
+  },
+  "rateSource": {
+    "message": "منبع: $1"
+  },
+  "cachedRateSource": {
+    "message": "ذخیره‌شده از $1"
+  },
+  "tomanUnavailable": {
+    "message": "نرخ تومان در دسترس نیست"
+  },
+  "rateStatusLabel": {
+    "message": "وضعیت نرخ ارز"
+  },
+  "tomanStatusLabel": {
+    "message": "وضعیت نرخ تومان"
+  },
+  "refresh": {
+    "message": "به‌روزرسانی"
+  },
+  "refreshing": {
+    "message": "در حال به‌روزرسانی…"
+  },
+  "saveFailed": {
+    "message": "آخرین تغییر ذخیره نشد. دوباره امتحان کنید."
+  },
+  "saveFailedQuota": {
+    "message": "آخرین تغییر ذخیره نشد. فضای همگام‌سازی مرورگر محدود است. یک دقیقه بعد دوباره امتحان کنید یا فهرست سایت‌ها را کوتاه‌تر کنید."
+  },
+  "somethingWrong": {
+    "message": "مشکلی پیش آمد."
+  },
+  "searchCurrencies": {
+    "message": "جست‌وجوی ارز"
+  },
+  "searchPlaceholder": {
+    "message": "کد یا نام ارز"
+  },
+  "currencies": {
+    "message": "ارزها"
+  },
+  "commonCurrencies": {
+    "message": "رایج"
+  },
+  "favorites": {
+    "message": "برگزیده‌ها"
+  },
+  "favoriteCurrency": {
+    "message": "برگزیده: $1"
+  },
+  "moreCurrencies": {
+    "message": "ارزهای دیگر"
+  },
+  "foundCount": {
+    "message": "$1 ارز پیدا شد"
+  },
+  "noCurrencyMatches": {
+    "message": "ارزی با «$1» پیدا نشد. کدی مثل EUR را امتحان کنید."
+  },
+  "tomanName": {
+    "message": "تومان ایران"
+  },
+  "chooseTargetCurrency": {
+    "message": "انتخاب ارز مقصد"
+  },
+  "setupTitle": {
+    "message": "این‌ها درست است؟"
+  },
+  "setupText": {
+    "message": "EUC قیمت‌ها و اندازه‌های صفحه‌های وب را به این‌ها تبدیل می‌کند."
+  },
+  "convertMeasurementsTo": {
+    "message": "تبدیل اندازه‌ها به"
+  },
+  "looksRight": {
+    "message": "درست است"
+  },
+  "setupDoneTitle": {
+    "message": "همه‌چیز آماده است"
+  },
+  "setupDoneText": {
+    "message": "صفحه‌ای را که قیمت دارد باز کنید. اگر از قبل باز است، دوباره بارگیری‌اش کنید. برای تغییر این انتخاب‌ها، EUC را از فهرست افزونه‌ها در نوار ابزار باز کنید و «تنظیمات» را بزنید."
+  },
+  "allSettings": {
+    "message": "دیدن همهٔ تنظیمات"
+  },
+  "settingsForProduct": {
+    "message": "ehinium Universal Converter"
+  },
+  "settingsSections": {
+    "message": "بخش‌های تنظیمات"
+  },
+  "saving": {
+    "message": "در حال ذخیره…"
+  },
+  "allChangesSaved": {
+    "message": "همهٔ تغییرها ذخیره شد"
+  },
+  "rulesNotSaved": {
+    "message": "قانون‌های سایت‌ها هنوز ذخیره نشده"
+  },
+  "general": {
+    "message": "عمومی"
+  },
+  "units": {
+    "message": "واحدها"
+  },
+  "websiteRules": {
+    "message": "قانون‌های سایت‌ها"
+  },
+  "appearance": {
+    "message": "ظاهر"
+  },
+  "about": {
+    "message": "درباره"
+  },
+  "convertWebPages": {
+    "message": "تبدیل در صفحه‌های وب"
+  },
+  "convertWebPagesHint": {
+    "message": "هنگام وب‌گردی، قیمت‌ها و اندازه‌های تبدیل‌شده را نشان می‌دهد."
+  },
+  "whatToConvert": {
+    "message": "چه چیزی تبدیل شود"
+  },
+  "both": {
+    "message": "هر دو"
+  },
+  "targetCurrency": {
+    "message": "ارز مقصد"
+  },
+  "targetCurrencyHint": {
+    "message": "قیمت‌ها به این ارز تبدیل می‌شوند."
+  },
+  "priceFormat": {
+    "message": "نمایش قیمت"
+  },
+  "priceFormatHint": {
+    "message": "برای قیمت‌های داخل صفحه. با بردن نشانگر روی قیمت و هنگام کپی، همیشه عدد کامل می‌آید."
+  },
+  "formatExact": {
+    "message": "دقیق"
+  },
+  "formatWhole": {
+    "message": "گرد"
+  },
+  "formatShort": {
+    "message": "کوتاه"
+  },
+  "exchangeRates": {
+    "message": "نرخ ارز"
+  },
+  "exchangeRatesHint": {
+    "message": "فقط هنگام نیاز بارگیری می‌شود و تا ۳۰ دقیقه از همان استفاده می‌شود."
+  },
+  "unitsHint": {
+    "message": "واحدی که خودتان انتخاب کنید، همیشه بر سیستم اندازه‌گیری مقدم است."
+  },
+  "measurementSystem": {
+    "message": "سیستم اندازه‌گیری"
+  },
+  "measurementSystemHint": {
+    "message": "«خودکار» متریک را به امپریال و امپریال را به متریک تبدیل می‌کند."
+  },
+  "auto": {
+    "message": "خودکار"
+  },
+  "metric": {
+    "message": "متریک"
+  },
+  "imperial": {
+    "message": "امپریال"
+  },
+  "length": {
+    "message": "طول"
+  },
+  "weight": {
+    "message": "وزن"
+  },
+  "temperature": {
+    "message": "دما"
+  },
+  "unitMm": {
+    "message": "میلی‌متر (mm)"
+  },
+  "unitCm": {
+    "message": "سانتی‌متر (cm)"
+  },
+  "unitM": {
+    "message": "متر (m)"
+  },
+  "unitKm": {
+    "message": "کیلومتر (km)"
+  },
+  "unitIn": {
+    "message": "اینچ (in)"
+  },
+  "unitFt": {
+    "message": "فوت (ft)"
+  },
+  "unitYd": {
+    "message": "یارد (yd)"
+  },
+  "unitMi": {
+    "message": "مایل (mi)"
+  },
+  "unitMg": {
+    "message": "میلی‌گرم (mg)"
+  },
+  "unitG": {
+    "message": "گرم (g)"
+  },
+  "unitKg": {
+    "message": "کیلوگرم (kg)"
+  },
+  "unitOz": {
+    "message": "اونس (oz)"
+  },
+  "unitLb": {
+    "message": "پوند (lb)"
+  },
+  "unitC": {
+    "message": "سلسیوس (‎°C)"
+  },
+  "unitF": {
+    "message": "فارنهایت (‎°F)"
+  },
+  "websiteRulesHint": {
+    "message": "هر سایت در یک خط. زیردامنه‌ها هم حساب می‌شوند."
+  },
+  "neverConvertOn": {
+    "message": "در این سایت‌ها هرگز تبدیل نشود"
+  },
+  "onlyConvertOn": {
+    "message": "فقط در این سایت‌ها تبدیل شود"
+  },
+  "blockedStayOff": {
+    "message": "این سایت‌ها خاموش می‌مانند، حتی اگر در فهرست پایین باشند."
+  },
+  "popupSitesAppear": {
+    "message": "سایت‌هایی که از پنجرهٔ افزونه خاموش کنید، اینجا می‌آیند."
+  },
+  "otherSitesOff": {
+    "message": "سایت‌های دیگر خاموش‌اند."
+  },
+  "leaveEmpty": {
+    "message": "برای تبدیل در همهٔ سایت‌ها، خالی بگذارید."
+  },
+  "oneSite": {
+    "message": "۱ سایت"
+  },
+  "siteCount": {
+    "message": "$1 سایت"
+  },
+  "sitesNotSaved": {
+    "message": "ذخیره نشد: ⁨$1⁩. نشانی را مثل example.com بنویسید."
+  },
+  "moreSitesNotSaved": {
+    "message": "ذخیره نشد: ⁨$1⁩ و $2 مورد دیگر. نشانی را مثل example.com بنویسید."
+  },
+  "theme": {
+    "message": "پوسته"
+  },
+  "themeHint": {
+    "message": "برای پنجرهٔ افزونه و همین صفحه."
+  },
+  "themeSystem": {
+    "message": "سیستم"
+  },
+  "themeLight": {
+    "message": "روشن"
+  },
+  "themeDark": {
+    "message": "تیره"
+  },
+  "themeNotSaved": {
+    "message": "پوسته ذخیره نشد. دوباره امتحان کنید."
+  },
+  "badgeStyle": {
+    "message": "سبک برچسب"
+  },
+  "badgeStyleHint": {
+    "message": "ظاهر مقدارهای تبدیل‌شده در صفحه. «فشرده» کوچک‌تر است و «ساده» متن زیرخط‌دار."
+  },
+  "styleDefault": {
+    "message": "پیش‌فرض"
+  },
+  "styleCompact": {
+    "message": "فشرده"
+  },
+  "styleMinimal": {
+    "message": "ساده"
+  },
+  "badgeVisibility": {
+    "message": "نمایش برچسب"
+  },
+  "badgeVisibilityHint": {
+    "message": "برچسب‌ها همیشه دیده شوند، یا فقط وقتی نشانگر روی مقدار اصلی است."
+  },
+  "alwaysShow": {
+    "message": "همیشه"
+  },
+  "showOnHover": {
+    "message": "فقط با بردن نشانگر روی مقدار"
+  },
+  "version": {
+    "message": "نسخه"
+  },
+  "rateSources": {
+    "message": "منبع نرخ ارز"
+  },
+  "rateSourcesText": {
+    "message": "Frankfurter و Fawaz"
+  },
+  "madeBy": {
+    "message": "ساختهٔ Ehsan Rabipour"
+  },
+  "email": {
+    "message": "ایمیل"
+  },
+  "telegram": {
+    "message": "تلگرام"
+  },
+  "instagram": {
+    "message": "اینستاگرام"
+  },
+  "project": {
+    "message": "پروژه"
+  },
+  "sourceCode": {
+    "message": "کد منبع"
+  },
+  "privacyPolicy": {
+    "message": "سیاست حریم خصوصی (به انگلیسی)"
+  },
+  "opensNewTab": {
+    "message": "(در زبانهٔ تازه باز می‌شود)"
+  }
+}

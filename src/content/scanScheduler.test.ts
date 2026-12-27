@@ -104,3 +104,33 @@ function expectEqual<T>(actual: T, expected: T, description: string): void {
     "scan end debug event"
   );
 }
+
+{
+  const releases: (() => void)[] = [];
+  const scans: string[] = [];
+  const scheduler = createScanScheduler({
+    delayMs: 0,
+    scan: async ({ reason }) => {
+      scans.push(reason);
+      await new Promise<void>((resolve) => releases.push(resolve));
+      return 0;
+    },
+    debugLog: () => undefined,
+  });
+
+  scheduler.schedule({ reason: "initial", roots: null });
+  await wait(5);
+  scheduler.cancel();
+  scheduler.schedule({ reason: "settings", roots: null });
+  await wait(5);
+  scheduler.schedule({ reason: "mutation", roots: [] });
+
+  releases[0]();
+  await wait(5);
+  expectEqual(scans.join(), "initial,settings", "the end of a cancelled scan starts nothing beside the running one");
+  expectEqual(scheduler.getState().scanInProgress, true, "the running scan still counts as running");
+
+  releases[1]();
+  await wait(5);
+  expectEqual(scans.join(), "initial,settings,mutation", "the change seen meanwhile is scanned after it");
+}

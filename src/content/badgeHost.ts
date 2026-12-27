@@ -1,7 +1,10 @@
+import { t } from "../i18n";
 import type { BadgeStyle } from "../types/settings";
 import { markBadgeRemovalIntentional } from "./badgeLifecycle";
+import { copyText } from "./copyText";
 import { registerHoverTarget } from "./hoverRegistry";
-import { hideTooltip, showTooltip } from "./tooltip";
+import { querySelectorAllDeep } from "./shadowRoots";
+import { hideTooltip, showTooltipNextTo } from "./tooltip";
 
 export type BadgeEncapsulationDiagnostic = {
   hostSelector: string;
@@ -51,7 +54,6 @@ type LegacyAuthority = {
 
 const controllers = new WeakMap<HTMLElement, BadgeHostState>();
 const legacyAuthorities = new WeakMap<HTMLElement, LegacyAuthority>();
-const protectedHosts = new Set<HTMLElement>();
 const HOST_SELECTOR = '[data-euc-badge-host="true"]';
 const COPY_FEEDBACK_DURATION_MS = 900;
 const copyFeedbackTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
@@ -62,8 +64,6 @@ const SHADOW_STYLE = `
   contain: style;
   white-space: nowrap;
   line-height: normal;
-  /* Badge text is always "81.28 cm" / "$12.34"; on RTL pages it must not read "cm 81.28". */
-  direction: ltr;
   unicode-bidi: isolate;
 }
 [data-euc-shadow-badge="true"] {
@@ -81,7 +81,6 @@ const SHADOW_STYLE = `
   white-space: nowrap;
   vertical-align: baseline;
   text-decoration: none;
-  direction: ltr;
   /* Inherited text styles of the page (a capitalized title reads "139.7 Cm"). */
   text-transform: none;
   font-style: normal;
@@ -90,7 +89,6 @@ const SHADOW_STYLE = `
   word-spacing: normal;
   text-indent: 0;
   text-shadow: none;
-  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
 }
 :host([data-ehinium-badge-style="compact"]) [data-euc-shadow-badge="true"] {
   padding: 1px 4px;
@@ -127,7 +125,6 @@ function applyHostInvariant(host: HTMLElement, badgeStyle: BadgeStyle): void {
   host.classList.add("ehinium-converter-host", "notranslate");
   host.style.display = "inline-block";
   host.style.verticalAlign = "baseline";
-  host.style.marginLeft = badgeStyle === "compact" ? "4px" : "6px";
   host.style.marginInlineStart = badgeStyle === "compact" ? "4px" : "6px";
   host.style.whiteSpace = "nowrap";
   host.style.flexShrink = "0";
@@ -143,23 +140,20 @@ function keyboardActivation(event: KeyboardEvent): boolean {
 }
 
 async function copyAuthoritativeValue(host: HTMLElement, state: BadgeHostState): Promise<void> {
-  try {
-    if (!navigator.clipboard?.writeText || !state.copyValue) return;
-    await navigator.clipboard.writeText(state.copyValue);
-    state.authoritativeCopyUsed = true;
-    const existing = copyFeedbackTimers.get(host);
-    if (existing !== undefined) clearTimeout(existing);
-    state.visibleBadge.textContent = "Copied";
-    host.setAttribute("aria-label", `Copied. ${state.ariaLabel}`);
-    const timer = setTimeout(() => {
-      state.visibleBadge.textContent = state.value;
-      host.setAttribute("aria-label", state.ariaLabel);
-      copyFeedbackTimers.delete(host);
-    }, COPY_FEEDBACK_DURATION_MS);
-    copyFeedbackTimers.set(host, timer);
-  } catch {
-    // Clipboard access can be unavailable or denied on some pages.
-  }
+  if (!state.copyValue) return;
+  const copied = await copyText(state.copyValue);
+  if (copied) state.authoritativeCopyUsed = true;
+  const existing = copyFeedbackTimers.get(host);
+  if (existing !== undefined) clearTimeout(existing);
+  const feedback = t(copied ? "copied" : "copyFailed");
+  state.visibleBadge.textContent = feedback;
+  host.setAttribute("aria-label", `${feedback}. ${state.copyValue}`);
+  const timer = setTimeout(() => {
+    state.visibleBadge.textContent = state.value;
+    host.setAttribute("aria-label", state.ariaLabel);
+    copyFeedbackTimers.delete(host);
+  }, COPY_FEEDBACK_DURATION_MS);
+  copyFeedbackTimers.set(host, timer);
 }
 
 function installHostInteraction(host: HTMLElement, state: BadgeHostState): void {
@@ -185,8 +179,7 @@ function installHostInteraction(host: HTMLElement, state: BadgeHostState): void 
     void copyAuthoritativeValue(host, state);
   });
   host.addEventListener("focus", () => {
-    const bounds = host.getBoundingClientRect();
-    showTooltip(bounds.left, bounds.bottom, state.hoverContent);
+    showTooltipNextTo(host, `${state.hoverContent}\n${t("pressEnterToCopy")}`);
   });
   host.addEventListener("blur", hideTooltip);
   registerHoverTarget(host, state.hoverContent);
@@ -198,7 +191,8 @@ function attachController(
   ariaLabel: string,
   hoverContent: string,
   badgeStyle: BadgeStyle,
-  legacyBadgeMigrated: boolean
+  legacyBadgeMigrated: boolean,
+  copyValue = value
 ): BadgeHostState | null {
   if (controllers.has(host)) return controllers.get(host)!;
   if (host.shadowRoot) return null;
@@ -214,21 +208,25 @@ function attachController(
   style.textContent = SHADOW_STYLE;
   const visibleBadge = host.ownerDocument.createElement("span");
   visibleBadge.setAttribute("data-euc-shadow-badge", "true");
+  // The direction of its own text, not of the page: "81.28 cm" and "$12.34" on a right-to-left page,
+  // "۱۲ تومان" on a left-to-right one. Only here: the host's margin is on the page's side of the price.
+  visibleBadge.dir = "auto";
   visibleBadge.textContent = value;
   shadowRoot.append(style, visibleBadge);
   const state: BadgeHostState = {
-    shadowRoot, visibleBadge, value, copyValue: value, ariaLabel, hoverContent, badgeStyle,
+    shadowRoot, visibleBadge, value, copyValue, ariaLabel, hoverContent, badgeStyle,
     legacyBadgeMigrated, contaminationRemoved: false, translatorMutationDetected: false,
     foreignWrapperCount: 0,
     authoritativeCopyUsed: false,
     warnings: [legacyBadgeMigrated ? "Legacy light-DOM badge migrated" : "Badge text rendered inside shadow root"],
   };
   controllers.set(host, state);
-  protectedHosts.add(host);
   host.setAttribute("aria-label", ariaLabel);
   host.dataset.ehiniumAriaLabel = ariaLabel;
   host.dataset.eucBadgeValue = value;
   installHostInteraction(host, state);
+  // t() keeps them in the browser's language: Chrome stops answering on pages that stay open during an update.
+  for (const key of ["clickToCopy", "pressEnterToCopy", "copied", "copyFailed"] as const) t(key);
   return state;
 }
 
@@ -236,10 +234,11 @@ export function createProtectedBadgeHost(
   value: string,
   ariaLabel: string,
   hoverContent: string,
-  badgeStyle: BadgeStyle
+  badgeStyle: BadgeStyle,
+  copyValue = value
 ): HTMLElement {
   const host = document.createElement("span");
-  if (!attachController(host, value, ariaLabel, hoverContent, badgeStyle, false)) {
+  if (!attachController(host, value, ariaLabel, hoverContent, badgeStyle, false, copyValue)) {
     throw new Error("Unable to create protected badge host");
   }
   return host;
@@ -249,7 +248,7 @@ export function cloneProtectedBadgeHost(source: HTMLElement): HTMLElement {
   const sourceState = controllers.get(source);
   if (!sourceState) throw new Error("Cannot clone an unprotected badge host");
   const clone = createProtectedBadgeHost(
-    sourceState.value, sourceState.ariaLabel, sourceState.hoverContent, sourceState.badgeStyle
+    sourceState.value, sourceState.ariaLabel, sourceState.hoverContent, sourceState.badgeStyle, sourceState.copyValue
   );
   for (const attribute of source.getAttributeNames()) {
     if (attribute === "class" || attribute === "style") continue;
@@ -313,13 +312,22 @@ export function getBadgeShadowStyleText(host: HTMLElement): string {
 }
 
 export function setBadgeColorVariables(host: HTMLElement, color: string, background: string | null): void {
+  clearBadgeColorVariables(host);
   host.style.color = color;
   host.style.setProperty("--euc-badge-color", color);
   if (background !== null) host.style.setProperty("--euc-badge-background", background);
 }
 
+/** The text around the badge, now and after the page changes its colours. */
+export function inheritBadgeColor(host: HTMLElement): void {
+  setBadgeColorVariables(host, "currentColor", "color-mix(in srgb, currentColor 7%, transparent)");
+  host.style.setProperty("color", "inherit", "important");
+}
+
 export function clearBadgeColorVariables(host: HTMLElement): void {
   host.style.removeProperty("color");
+  host.style.removeProperty("background-color");
+  host.style.removeProperty("-webkit-text-fill-color");
   host.style.removeProperty("--euc-badge-color");
   host.style.removeProperty("--euc-badge-background");
 }
@@ -392,8 +400,13 @@ export function reconcileBadgeHosts(root: ParentNode = document): void {
   }
 }
 
+/** Read from the page: a list of its own would keep every removed badge in memory. */
+function getProtectedHosts(): HTMLElement[] {
+  return querySelectorAllDeep<HTMLElement>(HOST_SELECTOR).filter((host) => controllers.has(host));
+}
+
 export function getBadgeEncapsulationDiagnostics(): BadgeEncapsulationDiagnostic[] {
-  return [...protectedHosts].filter((host) => host.isConnected).map((host) => {
+  return getProtectedHosts().map((host) => {
     const state = controllers.get(host)!;
     return {
       hostSelector: selector(host), protectedHost: true,
@@ -409,7 +422,7 @@ export function getBadgeEncapsulationDiagnostics(): BadgeEncapsulationDiagnostic
 }
 
 export function getTranslationProtectionDiagnostics(): TranslationProtectionDiagnostic[] {
-  return [...protectedHosts].filter((host) => host.isConnected).map((host) => {
+  return getProtectedHosts().map((host) => {
     const state = controllers.get(host)!;
     return {
       hostSelector: selector(host), translatorMutationInsideHostDetected: state.translatorMutationDetected,
@@ -426,7 +439,6 @@ export function getTranslationProtectionDiagnostics(): TranslationProtectionDiag
 }
 
 export function forgetBadgeHost(host: HTMLElement): void {
-  protectedHosts.delete(host);
   controllers.delete(host);
   legacyAuthorities.delete(host);
 }

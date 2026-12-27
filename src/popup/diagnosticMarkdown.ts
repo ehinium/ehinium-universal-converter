@@ -6,7 +6,7 @@ function escapeMarkdown(value: string): string {
 
 export function formatPageDiagnosticMarkdown(report: PageDiagnosticReport): string {
   const lines = [
-    "# Ehinium page diagnostics",
+    "# ehinium page diagnostics",
     "",
     `- Scope: ${report.scope}`,
     `- URL: ${report.pageUrl}`,

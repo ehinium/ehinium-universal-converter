@@ -544,6 +544,9 @@ export function reconcileCanonicalVisualSource(candidate: PriceCandidate): HTMLE
 }
 
 export function registerCanonicalVisualSource(candidate: PriceCandidate, badge: HTMLElement): void {
+  // The key holds the text around the price: a badge that outlives a change of that text gets a new one.
+  const previousKey = badge.dataset.eucCanonicalKey;
+  if (previousKey && registry.get(previousKey)?.badge === badge) registry.delete(previousKey);
   badge.dataset.eucCanonicalKey = candidate.canonicalKey;
   badge.dataset.eucStableContextId = contextId(candidate.stableContext);
   badge.dataset.eucLocalContextHash = candidate.localContextHash;
@@ -602,9 +605,9 @@ export function beginVisualSourceReconciliationBatch(): void {
     if (keyed) keyed.push(badge);
     else reconciliationBatchBadgesByRateKey.set(key, [badge]);
   }
+  // Also when the price element stays: its new amount has another key.
   for (const [key, record] of registry) {
-    const hasConnectedSource = record.candidate.sourceTextNodes.some((node) => node.isConnected);
-    if (!record.badge.isConnected && !hasConnectedSource) registry.delete(key);
+    if (!record.badge.isConnected) registry.delete(key);
   }
 }
 

@@ -2,7 +2,7 @@
 
 ## Extension Identity
 
-- [ ] Confirm name: **Ehinium Universal Converter**
+- [ ] Confirm name: **ehinium Universal Converter**
 - [ ] Finalize short description within Chrome Web Store limits
 - [ ] Write detailed description covering supported conversions and privacy
 - [ ] Select the most appropriate category

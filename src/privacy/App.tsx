@@ -69,11 +69,11 @@ export default function App() {
             <img
               className="size-9 shrink-0"
               src={iconUrl}
-              alt="Ehinium Universal Converter"
+              alt="ehinium Universal Converter"
             />
             <div className="grid min-w-0 gap-0.5">
               <p className="truncate text-xs font-medium leading-4 text-muted-foreground">
-                Ehinium Universal Converter
+                ehinium Universal Converter
               </p>
               <p className="text-[22px] font-semibold leading-7 tracking-tight text-foreground">
                 Privacy Policy
@@ -118,7 +118,7 @@ export default function App() {
               <div className="grid gap-2">
                 <div className="flex items-center gap-2 text-xs font-medium text-primary">
                   <ShieldCheck aria-hidden="true" className="size-4" />
-                  Ehinium Universal Converter
+                  ehinium Universal Converter
                 </div>
                 <CardTitle>
                   <h1 id="policy-title" className="text-2xl leading-8 tracking-tight sm:text-[28px]">
@@ -135,19 +135,19 @@ export default function App() {
                   <time dateTime="2026-07-20">July 20, 2026</time>
                 </dd>
                 <dt className="font-medium text-foreground">Product</dt>
-                <dd className="text-muted-foreground">Ehinium Universal Converter</dd>
+                <dd className="text-muted-foreground">ehinium Universal Converter</dd>
               </dl>
             </CardHeader>
 
             <CardContent className="px-5 sm:px-6">
               <PolicySection id="overview" title="Overview">
                 <p>
-                  Ehinium Universal Converter is a browser extension that detects supported currency and measurement values on webpages and displays converted equivalents based on the user&apos;s selected preferences.
+                  ehinium Universal Converter is a browser extension that detects supported currency and measurement values on webpages and displays converted equivalents based on the user&apos;s selected preferences.
                 </p>
                 <Alert className="mt-1">
                   <ShieldCheck aria-hidden="true" />
                   <AlertDescription className="leading-5 text-foreground">
-                    Ehinium Universal Converter does not sell personal data, use personal data for advertising, or send webpage content to the developer.
+                    ehinium Universal Converter does not sell personal data, use personal data for advertising, or send webpage content to the developer.
                   </AlertDescription>
                 </Alert>
               </PolicySection>
@@ -173,14 +173,14 @@ export default function App() {
 
               <SectionSeparator />
               <PolicySection id="exchange-rate-services" title="Exchange-rate services">
-                <p>The extension retrieves global exchange rates from Frankfurter and Fawaz, and may retrieve the shared USD/IRT market rate from the Ehinium rates API.</p>
-                <p>These requests retrieve shared rate data and may include currency codes or authentication required by the rate service. Currency amounts and webpage content are processed locally and are not sent to these APIs. The Ehinium rate request does not need the page text or amount being converted.</p>
+                <p>The extension retrieves global exchange rates from Frankfurter and Fawaz, and may retrieve the shared USD/IRT market rate from the ehinium rates API.</p>
+                <p>These requests retrieve shared rate data and may include currency codes or authentication required by the rate service. Currency amounts and webpage content are processed locally and are not sent to these APIs. The ehinium rate request does not need the page text or amount being converted.</p>
                 <p>Third-party services may process technical request information, such as an IP address, according to their own privacy policies.</p>
               </PolicySection>
 
               <SectionSeparator />
               <PolicySection id="data-collection" title="Data collection">
-                <p>Ehinium Universal Converter does not intentionally collect:</p>
+                <p>ehinium Universal Converter does not intentionally collect:</p>
                 <ul className="list-disc space-y-1 pl-5 marker:text-muted-foreground">
                   <li>Names, email addresses, or other identifying information</li>
                   <li>Financial or payment information</li>
@@ -194,13 +194,13 @@ export default function App() {
 
               <SectionSeparator />
               <PolicySection id="data-sharing" title="Data sharing">
-                <p>Ehinium Universal Converter does not sell user data.</p>
+                <p>ehinium Universal Converter does not sell user data.</p>
                 <p>User data is not shared or transferred for advertising, profiling, lending, creditworthiness, or purposes unrelated to the extension&apos;s conversion functionality.</p>
               </PolicySection>
 
               <SectionSeparator />
               <PolicySection id="analytics-advertising" title="Analytics and advertising">
-                <p>The current version of Ehinium Universal Converter does not use advertising trackers or third-party analytics services.</p>
+                <p>The current version of ehinium Universal Converter does not use advertising trackers or third-party analytics services.</p>
               </PolicySection>
 
               <SectionSeparator />
@@ -247,7 +247,7 @@ export default function App() {
             </CardContent>
 
             <footer className="border-t px-5 py-4 text-xs text-muted-foreground sm:px-6">
-              Copyright © 2026 Ehinium. All rights reserved.
+              Copyright © 2026 ehinium. All rights reserved.
             </footer>
           </Card>
         </article>

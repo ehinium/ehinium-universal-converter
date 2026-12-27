@@ -291,12 +291,12 @@ function render(
 
   expectEqual(
     badge?.style.color,
-    "rgb(255, 255, 255)",
+    "inherit",
     "dark button badge text color"
   );
   expectEqual(
     badge?.style.getPropertyValue("--euc-badge-background"),
-    "rgba(255, 255, 255, 0.07)",
+    "color-mix(in srgb, currentColor 7%, transparent)",
     "dark button badge background"
   );
   expectEqual(badge?.dataset.ehiniumBadgeStyle, "default", "button badge shadow style variant");
@@ -407,6 +407,54 @@ for (const [convertedAmount, expected] of [
     "10 kg → 22.05 lb",
     "unit tooltip content"
   );
+}
+
+// A page that changes a measurement in place gets a new badge, and the old one goes.
+{
+  const root = createRoot("<span>12 kg, 30 cm</span>");
+  const text = root.querySelector("span")!.firstChild as Text;
+  const shown = () => [...root.querySelectorAll<HTMLElement>(BADGE_SELECTOR)].map((badge) => getBadgeVisibleText(badge)).sort().join(" + ");
+  render(root, "USD", () => null, "units");
+  expectEqual(shown(), "11.81 in + 26.46 lb", "two measurements");
+  const kept = root.querySelector(BADGE_SELECTOR);
+  text.data = "12 kg, 40 cm";
+  render(root, "USD", () => null, "units");
+  expectEqual(shown(), "15.75 in + 26.46 lb", "a replaced measurement takes its badge along");
+  expectEqual([...root.querySelectorAll(BADGE_SELECTOR)].includes(kept!), true, "the badge of an unchanged measurement stays");
+  text.data = "112 kg";
+  render(root, "USD", () => null, "units");
+  expectEqual(shown(), "246.92 lb", "a longer number is another measurement");
+  text.data = "Out of stock";
+  render(root, "USD", () => null, "units");
+  expectEqual(shown(), "", "no badge without a measurement");
+}
+
+// Rows of a list that take over each other's values, all at once or one by one.
+for (const oneByOne of [false, true]) {
+  const root = createRoot("<ul><li>5 kg</li><li>6 kg</li><li>7 kg</li></ul>");
+  const rows = [...root.querySelectorAll("li")];
+  const shown = () => rows.map((row) => getBadgeVisibleText(row.querySelector<HTMLElement>(BADGE_SELECTOR)) ?? "none").join(" | ");
+  render(root, "USD", () => null, "units");
+  expectEqual(shown(), "11.02 lb | 13.23 lb | 15.43 lb", "a list of measurements");
+  rows.forEach((row, index) => {
+    (row.firstChild as Text).data = `${index + 6} kg`;
+    if (oneByOne) render(row, "USD", () => null, "units");
+  });
+  if (!oneByOne) render(root, "USD", () => null, "units");
+  expectEqual(shown(), "13.23 lb | 15.43 lb | 17.64 lb", `every row gets its new badge, one by one: ${oneByOne}`);
+}
+
+// A highlighted search term splits the text, and the measurement still stands.
+{
+  const root = createRoot("<p>Net weight 5 kg</p>");
+  render(root, "USD", () => null, "units");
+  const badge = root.querySelector(BADGE_SELECTOR);
+  const unit = (root.querySelector("p")!.firstChild as Text).splitText("Net weight 5 ".length);
+  const mark = document.createElement("mark");
+  unit.replaceWith(mark);
+  mark.append(unit);
+  render(root, "USD", () => null, "units");
+  expectEqual(root.querySelector(BADGE_SELECTOR) === badge && !!badge, true, "a highlighted measurement keeps its badge");
 }
 
 {
@@ -985,4 +1033,30 @@ for (const source of ["10 in", "5 ft"] as const) {
     "text | $40.00 | $60.00",
     "badges of one text keep their order without the far one"
   );
+}
+
+{
+  const root = createRoot("<span>€10,000</span>");
+  const texts = (["exact", "whole", "short"] as const).map((numberFormat) => {
+    renderConversions(getTextNodes(root), {
+      enabled: true,
+      targetCurrency: "USD",
+      converterMode: "currencies",
+      badgeStyle: "default",
+      badgeVisibility: "always",
+      unitSystem: "auto",
+      targetLengthUnit: "auto",
+      targetWeightUnit: "auto",
+      targetTemperatureUnit: "auto",
+      numberFormat,
+      convertAmount: () => 12345.67,
+    });
+    const badge = root.querySelector<HTMLElement>(BADGE_SELECTOR)!;
+    const text = getBadgeVisibleText(badge);
+    expectEqual(badge.getAttribute("aria-label"), "10,000 EUR is $12,345.67. Click to copy.", `${numberFormat} badge is read out in full`);
+    badge.remove();
+    root.innerHTML = "<span>€10,000</span>";
+    return text;
+  });
+  expectEqual(texts.join(" "), "$12,345.67 $12,346 $12.3K", "the badge uses the chosen format");
 }

@@ -28,7 +28,7 @@ type CachedCandidate = {
   source: "memory" | "storage";
 };
 
-const REFRESH_ERROR_MESSAGE = "Ehinium Iranian bridge refresh failed";
+const REFRESH_ERROR_MESSAGE = "ehinium Iranian bridge refresh failed";
 
 let memorySnapshot: IranianBridgeCacheSnapshot | null = null;
 let inFlightRequest: Promise<IranianBridgeCacheResult> | null = null;

@@ -1,4 +1,5 @@
-import type { ExchangeRateStatus } from "../services/rates";
+import { t } from "../i18n";
+import type { CombinedRateStatus } from "../popup/rateStatus";
 import type { UserSettings } from "../types/settings";
 import { parseCurrencies } from "../utils/currencyParser";
 import { parseUnits } from "../utils/unitParser";
@@ -9,24 +10,28 @@ export type ManualFeedback = {
   invalid: boolean;
 };
 
+/** An example that the chosen system converts. */
+export function getUnitExample({ unitSystem }: UserSettings): string {
+  return unitSystem === "imperial" ? "180 cm" : "5 lb";
+}
+
 function looksLikeIncompleteManualInput(value: string): boolean {
   return (
-    /^[+-]?[\d\s.,]+$/u.test(value) ||
     /^\p{L}{1,5}$/u.test(value) ||
-    /^[+-]?[\d\s.,]+\s*°?\p{L}{1,2}$/u.test(value)
+    /^[+-]?[\p{Nd}\s.,٫٬]+°?\p{L}*$/u.test(value)
   );
 }
 
 export function getManualFeedback(
   value: string,
   settings: UserSettings,
-  status: ExchangeRateStatus
+  status: CombinedRateStatus
 ): ManualFeedback {
   const input = value.trim();
 
   if (!input) {
     return {
-      message: "Enter a value to see its conversion.",
+      message: t("typeAmount"),
       tone: "neutral",
       invalid: false,
     };
@@ -36,32 +41,33 @@ export function getManualFeedback(
   const unitMatch = parseUnits(input, { explicit: true })[0];
 
   if (currencyMatch) {
-    if (settings.converterMode === "units") {
+    if (currencyMatch.currency === settings.targetCurrency) {
       return {
-        message: "Currency conversion is off in the selected conversion mode.",
+        message: t("alreadyInCurrency", settings.targetCurrency),
         tone: "neutral",
         invalid: false,
       };
     }
 
-    if (currencyMatch.currency === settings.targetCurrency) {
+    const iranianState = status.iranianBridgeStatus?.state;
+    if (iranianState === "unavailable" || iranianState === "misconfigured") {
       return {
-        message: `This value is already in ${settings.targetCurrency}.`,
-        tone: "neutral",
+        message: t("tomanLoadFailed"),
+        tone: "error",
         invalid: false,
       };
     }
 
     if (status.lastErrorAt !== null) {
       return {
-        message: "Currency conversion is temporarily unavailable because rates could not be loaded.",
+        message: t("ratesLoadFailed"),
         tone: "error",
         invalid: false,
       };
     }
 
     return {
-      message: "No conversion is available for this currency with the current rates.",
+      message: t("noRate", currencyMatch.currency),
       tone: "neutral",
       invalid: false,
     };
@@ -69,10 +75,7 @@ export function getManualFeedback(
 
   if (unitMatch) {
     return {
-      message:
-        settings.converterMode === "currencies"
-          ? "Unit conversion is off in the selected conversion mode."
-          : "No conversion is needed with the current unit settings.",
+      message: t("alreadyInUnit"),
       tone: "neutral",
       invalid: false,
     };
@@ -80,14 +83,14 @@ export function getManualFeedback(
 
   if (looksLikeIncompleteManualInput(input)) {
     return {
-      message: "Add a supported currency or measurement unit to complete the value.",
+      message: t("addCurrencyOrUnit", getUnitExample(settings)),
       tone: "neutral",
       invalid: false,
     };
   }
 
   return {
-    message: "Unsupported value. Try a currency or measurement with its unit.",
+    message: t("notConvertible", getUnitExample(settings)),
     tone: "error",
     invalid: true,
   };

@@ -197,6 +197,12 @@ export function registerAuthoritativeBadgeHost(options: RegisterOptions): HTMLEl
 export function reconcileBadgeHostsForKey(key: string, preferred?: HTMLElement): HTMLElement | null {
   const record = records.get(key);
   const initialHosts = hostsForKey(key);
+  if (initialHosts.length === 0) {
+    // The badge is gone. A changed price gets a new key, so nothing else would clear this one.
+    records.delete(key);
+    latestDiagnostics.delete(key);
+    return null;
+  }
   const authoritative = record ? chooseAuthoritative(record, initialHosts, preferred) : null;
   const competing = initialHosts.filter((host) => host !== authoritative);
   const competingDiagnostics = competing.map((host) => ({
@@ -209,8 +215,6 @@ export function reconcileBadgeHostsForKey(key: string, preferred?: HTMLElement):
     record.renderMode = modeOf(authoritative);
     record.lastSeenAt = now();
     applyIdentity(authoritative, record, "Existing canonical badge reused");
-  } else if (record && !authoritative) {
-    records.delete(key);
   }
   const finalHosts = hostsForKey(key);
   latestDiagnostics.set(key, {
@@ -249,6 +253,13 @@ export function reconcileAffectedBadgeHosts(mutations: readonly MutationRecord[]
     }
   }
   for (const key of keys) reconcileBadgeHostsForKey(key);
+}
+
+/** A removed web component takes its badges along, and no mutation record leads to those. */
+export function reconcileRemovedBadgeHosts(): void {
+  for (const [key, record] of records) {
+    if (!record.badgeHost.isConnected) reconcileBadgeHostsForKey(key);
+  }
 }
 
 export function reconcileAllBadgeHostRecords(): void {

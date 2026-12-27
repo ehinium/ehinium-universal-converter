@@ -610,3 +610,23 @@ for (const [input, source, expected, description] of [
   expectEqual(scenario.conversions.length, 0, "same IRT remains skipped");
   expectEqual(scenario.currencyRenderCalls, 0, "same IRT skips currency render");
 }
+
+{
+  const root = document.createElement("div");
+  root.textContent = "Total $118.94 or US$5";
+  document.body.append(root);
+  window.happyDOM.setURL("https://www.shop.test/");
+  const basesFor = async (siteCurrencies: UserSettings["siteCurrencies"]): Promise<string> => {
+    const dependencies = createDependencies({ collectTextNodesForScan: async () => getTextNodes(root) });
+    await scanConversionRoots(
+      { reason: "mutation", roots: [root] },
+      settings({ converterMode: "currencies", targetCurrency: "EUR", siteCurrencies }),
+      dependencies
+    );
+    return parseCurrencies(root.textContent ?? "").map(({ currency }) => currency).join();
+  };
+
+  expectEqual(await basesFor({ "shop.test": "CAD" }), "CAD,USD", "the site's currency explains its shared sign only");
+  expectEqual(await basesFor({}), "USD,USD", "without a choice the sign is detected again");
+  root.remove();
+}
