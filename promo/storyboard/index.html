@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ویدیوی پروموی ehinium</title>
+<meta name="claude:search" content="Persian page with the finished 54-second 1080p60 promo film of the ehinium Universal Converter browser extension, with music and sound, followed by its storyboard: 16 shots with stills, timing and motion, a feature coverage table, what is real or staged, and photo, sound and music credits.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f5,#131416);--ink:light-dark(#141517,#f1f1ef);--soft:light-dark(#585c62,#a9adb3);--line:light-dark(#dcdcd8,#303338);--top:light-dark(#ebebe8,#1c1e21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.85 Vazirmatn,Tahoma,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4.5vw,64px) max(16px,calc((100vw - 1240px)/2),4vw)}
+header{background:var(--top)}
+.brand{display:flex;gap:10px;align-items:center;font-weight:700;direction:ltr;justify-content:flex-end}
+.brand img{width:32px}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.3;margin:20px 0 8px;font-weight:800;text-wrap:balance}
+header p{max-width:62ch;margin:0;font-size:17px}
+.strip{display:flex;gap:4px;margin-top:32px}
+.strip a{position:relative;height:clamp(72px,11vw,136px);background-size:cover;background-position:center;border-radius:6px;outline-offset:3px;box-shadow:0 0 0 1px var(--line)}
+.strip a:hover{box-shadow:0 0 0 3px var(--ink)}
+.strip a:focus-visible{outline:3px solid var(--ink)}
+.ticks{display:flex;gap:4px;font-size:13px;margin-top:6px}
+.ticks span{white-space:nowrap}
+section.shot{border-bottom:1px solid var(--line)}
+h2{font-size:clamp(23px,3vw,32px);line-height:1.4;margin:0;font-weight:800}
+.head{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;margin-bottom:18px}
+.head span{color:var(--soft)}
+.fr{display:grid;gap:14px;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.fr.one{grid-template-columns:minmax(0,1fr)}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:10px;box-shadow:0 0 0 1px var(--line)}
+figcaption{font-size:14px;color:var(--soft);margin-top:6px}
+dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 28px;margin:22px 0 0}
+dt{font-weight:700}dd{margin:2px 0 0;color:var(--soft);font-size:15px}
+.film{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;background:#000;margin-top:28px}
+.solo{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px;align-items:start}
+.solo dl{grid-template-columns:minmax(0,1fr);margin:0;gap:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:32px 56px}
+.two ul{padding-inline-start:20px;margin:10px 0 0}li{margin-bottom:8px;max-width:66ch}
+table{width:100%;border-collapse:collapse;margin-top:18px}th,td{text-align:start;padding:11px 0;padding-inline-end:20px;border-bottom:1px solid var(--line);vertical-align:top}thead th{font-size:14px;color:var(--soft);font-weight:500}tbody th{font-weight:700;width:34%}td:last-child{width:15%;white-space:nowrap}td{color:var(--soft)}
+.note{color:var(--soft);max-width:72ch;margin:18px 0 0}
+bdi{font-family:Inter,"Segoe UI",sans-serif;font-weight:600;font-size:.94em}
+a{color:inherit;text-underline-offset:4px}
+.fr[style*='4']{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:820px){.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.strip a{height:auto;aspect-ratio:16/9}.ticks{display:none}.solo,.two{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.fr.fr{grid-template-columns:minmax(0,1fr)}dl,.solo dl{grid-template-columns:minmax(0,1fr);gap:14px}td:last-child{white-space:normal}tbody th{width:32%}th,td{padding-inline-end:12px;font-size:15px}}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="brand"><img src="icon.svg" alt="">ehinium</div>
+<h1>از «چنده؟» تا «به پول خودت»، در ۵۴ ثانیه</h1>
+<p>نسخه‌ی دوم ویدیو، با شروع و پایان جدید. پایین‌تر استوری‌بورد شات‌به‌شاته، با زمان‌هایی که با همین ویدیو یکیه.</p>
+<video class="film" controls playsinline preload="metadata" poster="poster.jpg" src="ehinium-promo-1080p.mp4" aria-label="ویدیوی پروموی ehinium"></video>
+<nav class="strip" id="strip" aria-label="خط زمان شات‌ها"></nav>
+<div class="ticks" id="ticks" aria-hidden="true"></div>
+</header>
+<main id="shots"></main>
+<section class="band">
+<h2>هر قابلیت کجای ویدیوئه</h2>
+<table><thead><tr><th scope="col">قابلیت</th><th scope="col">چی دیده می‌شه</th><th scope="col">شات</th></tr></thead><tbody><tr><th scope="row">تبدیل خودکار قیمت‌ها</th><td>badge بدون کلیک کنار قیمت ظاهر می‌شه</td><td>۳ و ۴</td></tr><tr><th scope="row">چند ارز در یک صفحه</th><td>ین، یورو، پوند و فرانک کنار هم تبدیل می‌شن</td><td>۴</td></tr><tr><th scope="row">تبدیل واحدها</th><td>طول، وزن، حجم و دما؛ متریک و امپریال</td><td>۵ و ۱۱</td></tr><tr><th scope="row">انتخاب ارز</th><td>جست‌وجو با اسم یا کد، و ستاره برای ارزهای پرکاربرد</td><td>۶</td></tr><tr><th scope="row">روشن و خاموش برای هر سایت</th><td>کلید سایت و دکمه‌ی خاموش کردن همه‌جا</td><td>۷</td></tr><tr><th scope="row">ارز قیمت‌های این سایت</th><td>برای علامت‌های مشترک مثل دلار آمریکا و کانادا</td><td>۷</td></tr><tr><th scope="row">تبدیل دستی و کپی</th><td>نوشتن یک مقدار توی popup</td><td>۸</td></tr><tr><th scope="row">مقدار دقیق و کپی از روی صفحه</th><td>نگه داشتن موس روی badge و کلیک</td><td>۹</td></tr><tr><th scope="row">راست‌کلیک روی متن</th><td>تبدیل متن انتخاب‌شده و کپی خودکار</td><td>۹</td></tr><tr><th scope="row">ظاهر badge</th><td>سه استایل، همیشه یا فقط موقع اشاره</td><td>۱۰</td></tr><tr><th scope="row">شکل قیمت</th><td>دقیق، گردشده یا کوتاه</td><td>۱۰</td></tr><tr><th scope="row">چی تبدیل بشه</th><td>قیمت، واحد یا هر دو، و انتخاب واحد دلخواه</td><td>۱۰</td></tr><tr><th scope="row">قانون سایت‌ها</th><td>لیست «هیچ‌وقت» و لیست «فقط این‌ها»</td><td>۱۰</td></tr><tr><th scope="row">تم تیره و روشن</th><td>popup و badge روی صفحه‌ی تیره</td><td>۱۱</td></tr><tr><th scope="row">رابط فارسی و تومان</th><td>راست‌به‌چپ کامل، با نرخ تومان</td><td>۱۱</td></tr><tr><th scope="row">۱۵۵ ارز</th><td>تعداد واقعی ارزهای قابل انتخاب</td><td>۱۳</td></tr><tr><th scope="row">حریم خصوصی</th><td>قفل سه‌بعدی که با صدای کلیک بسته می‌شه</td><td>۱۴</td></tr></tbody></table>
+<p class="note">سه چیز رو عمداً توی ویدیو نیاوردم، چون پشت صحنه‌ان و تصویر جذابی ندارن: پرسش کوتاه بعد از نصب، کار کردن با کیبورد، و نگه داشتن نرخ‌ها برای ۳۰ دقیقه.</p>
+</section>
+<section class="band" style="border-top:1px solid var(--line)">
+<div class="two">
+<div><h2>ایده‌ی ویدیو</h2><ul>
+<li>خود عددها قهرمان ویدیوئن. با قیمت‌های غول‌پیکر شروع می‌شه و همون قیمت‌ها آخر ویدیو به یک پول تبدیل می‌شن.</li>
+<li>هر چیزی از دل چیز قبلی درمیاد: قیمت می‌ره توی صفحه، badge باز می‌شه و خط‌های جدول لوگو رو می‌سازن.</li>
+<li>هر صحنه روی ضرب موسیقی عوض می‌شه، با سرعت <bdi>88 BPM</bdi>.</li></ul></div>
+<div><h2>چی واقعیه و چی ساختگی</h2><ul>
+<li><b>واقعی:</b> عکس محصول‌ها، badgeها، popup، تنظیمات، پیام‌ها و همه‌ی عددهای تبدیل‌شده. از نسخه‌ی <bdi>2.0.0</bdi> در حال اجرا گرفته شدن.</li>
+<li><b>ساختگی:</b> فروشگاه <bdi>Objects</bdi>، قیمت اصلی و مشخصات محصول‌ها. برند واقعی روی محصول‌ها نذاشتم تا مشکل حقوقی پیش نیاد.</li>
+<li><b>بازسازی‌شده:</b> منوی راست‌کلیک شات ۹، چون مال خود مرورگره و توی اسکرین‌شات نمیاد.</li>
+<li>عکس‌ها از Unsplash با مجوز رایگان، حتی برای تبلیغ: بوت از <a href="https://unsplash.com/photos/esxf7PJmExQ"><bdi>Zac Wolff</bdi></a>، صندلی از <a href="https://unsplash.com/photos/iBxQvOLuKb4"><bdi>Hongly Oung</bdi></a>، ماگ از <a href="https://unsplash.com/photos/xf38DdLyBvI"><bdi>Mediamodifier</bdi></a>، چراغ از <a href="https://unsplash.com/photos/VdrwI_63-Po"><bdi>Bhautik Patel</bdi></a>، هدفون از <a href="https://unsplash.com/photos/eu6-bNieP-4"><bdi>Marcin Kempa</bdi></a>.</li>
+<li>صدای قفل: ضبط واقعی <bdi>Padlock Closing</bdi> از <a href="https://freesound.org/s/536413/"><bdi>Rudmer_Rotteveel</bdi></a>، با مجوز آزاد <bdi>CC0</bdi>.</li>
+<li>موزیک: <a href="https://pixabay.com/music/funk-product-video-590799/"><bdi>Product Video</bdi></a> از <bdi>BLESKSOUND</bdi>، با مجوز رایگان Pixabay. توی سیستم <bdi>Content ID</bdi> ثبت شده، پس یوتیوب ممکنه روی ویدیو ادعای کپی‌رایت بزنه.</li></ul></div>
+</div>
+</section>
+<script>
+{
+const fa=s=>String(s).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]).replace(/\./g,'٫')
+const S=[
+{t:'قیمت‌ها می‌کوبن',a:0,b:1.7,f:[['b01',0.2,'شمارنده روی ¥32,800 می‌ایسته'],['b02',0.95,'هر ضرب، یک قیمت از یک کشور']],
+ see:'قیمت‌های غول‌پیکر که از قاب بیرون می‌زنن. هیچ محصول و توضیحی نیست، فقط عدد.',mv:'رقم‌ها مثل کنتور می‌چرخن. بعد پوند و یورو و فرانک، هر کدوم روی یک ضرب، با پس‌زمینه‌ی جدید.'},
+{t:'این چنده؟',a:1.7,b:2.73,f:[['b03',2.5,'متن روی تصویر: How much is that?']],
+ see:'همون قیمت ین برمی‌گرده و سؤال کل ویدیو زیرش میاد.',mv:'کلمه‌ها یکی‌یکی از پشت خط بالا میان.'},
+{t:'خودش تبدیل می‌کنه',a:2.73,b:5.45,f:[['b04',3.15,'قیمت غول‌پیکر کوچیک می‌شه و سر جای واقعیش می‌شینه'],['b05',5.3,'سه badge روی سه ضرب ظاهر می‌شن']],
+ see:'صفحه‌ی یک فروشگاه با عکس واقعی. قیمت، ارتفاع ساق و وزن بدون کلیک تبدیل می‌شن.',mv:'صفحه از پشت خود قیمت باز می‌شه. بعد زوم آروم و badgeها یکی‌یکی.'},
+{t:'همه‌ی قیمت‌های صفحه',a:5.45,b:8.18,f:[['b06',6.2,'پنج محصول از پنج شهر، با پنج ارز'],['b07',7.9,'یورو و پوند هر دو به دلار تبدیل شدن']],
+ see:'بوت، صندلی، ماگ، چراغ و هدفون. قیمت هدفون از اول دلاریه، پس badge نمی‌گیره.',mv:'badgeها مثل موج از چپ به راست روشن می‌شن و دوربین از کنارشون رد می‌شه.'},
+{t:'واحدها هم همین‌طور',a:8.18,b:10.91,f:[['b08',8.65,'چهار محصول، چهار نوع اندازه'],['b09',10.5,'350 ml می‌شه 11.83 fl oz']],
+ see:'ساق ۱۵ سانتی، صندلی ۵٫۲ کیلویی، ماگ ۳۵۰ میلی‌لیتری و لامپ ۶۰ درجه.',mv:'دوربین روی هر چهار عدد سُر می‌خوره و روی هر کدوم یک ضرب می‌ایسته.'},
+{t:'پول خودت رو انتخاب کن',a:10.91,b:15,f:[['b10',12.5,'لیست ارزها، با ستاره‌دارها در بالا'],['b11',14.6,'همون لحظه، قیمت صفحه یورویی می‌شه']],
+ see:'popup واقعی. تایپ eur لیست رو کوتاه می‌کنه و یک کلیک ارز رو عوض می‌کنه.',mv:'نشانگر قبل از کلیک کامل می‌ایسته. رقم‌های badge مثل کیلومترشمار می‌چرخن.'},
+{t:'هر سایت، تنظیم خودش',a:15,b:19.09,f:[['b12',16.5,'خاموش کردن برای یک سایت'],['b13',17.6,'دلار کدوم کشور؟'],['b14',18.9,'حالا با دلار کانادا حساب شده']],
+ see:'هدفونی که از تورنتو میاد. علامت $ مبهمه، پس کاربر یک بار می‌گه قیمت‌های این سایت به CAD هستن.',mv:'کلید خاموش می‌شه و badgeها می‌رن، دوباره روشن می‌شه. بعد badge از €176.72 به €123.10 می‌چرخه.'},
+{t:'فقط یک عدد داری؟',a:19.09,b:21.82,f:[['b15',20.3,'نوشتن 75 GBP توی popup'],['b16',21.4,'یک کلیک و جواب کپی شده']],
+ see:'بخش تبدیل دستی، برای عددی که توی هیچ صفحه‌ای نیست.',mv:'متن تایپ می‌شه، جواب بالا میاد و دوربین روی دکمه‌ی کپی زوم می‌کنه.'},
+{t:'از روی خود صفحه',a:21.82,b:25.91,f:[['b17',22.9,'مقدار دقیق با نگه داشتن موس'],['b18',24.85,'انتخاب متن و راست‌کلیک'],['b19',25.65,'جواب پایین صفحه میاد و کپی شده']],
+ see:'سه راه سریع: دیدن مقدار دقیق، کپی با کلیک، و تبدیل متن انتخاب‌شده.',mv:'موس از badge بوت به قیمت چراغ می‌ره. منو باز می‌شه و پیام از پایین بالا میاد.'},
+{t:'به سلیقه‌ی خودت',a:25.91,b:31.36,f:[['b20',27,'سه استایل badge، همیشه یا فقط موقع اشاره'],['b21',28.4,'قیمت دقیق، گردشده یا کوتاه'],['b22',29.7,'فقط قیمت، فقط واحد، یا هر دو'],['b23',31,'کجا تبدیل بشه و کجا نه']],
+ see:'صفحه‌ی واقعی تنظیمات، در چهار قاب.',mv:'کارت‌ها روی هر سه ضرب جاشون رو به بعدی می‌دن.'},
+{t:'تیره، روشن، فارسی',a:31.36,b:34.77,f:[['b24',32.4,'همون صفحه با تم تیره'],['b25',33.9,'رابط فارسی و قیمت به تومان']],
+ see:'badge روی صفحه‌ی تیره هم خواناست. بعد صندلی ۲۴۹ یورویی با قیمت تومانی.',mv:'موج تیره از صفحه رد می‌شه، بعد کل چیدمان مثل آینه برعکس و راست‌به‌چپ می‌شه.'},
+{t:'badge باز می‌شه',a:34.77,b:35.23,f:[['b26',35.04,'badge تومان مثل یک در باز می‌شه']],
+ see:'داخل badge پر از کد ارزه.',mv:'از جای دقیق badge شروع می‌شه و کل قاب رو می‌گیره.'},
+{t:'۱۵۵ ارز',a:35.23,b:38.18,f:[['b27',35.8,'همه‌ی کدها روی یک سطح مورب'],['b28',37.6,'متن روی تصویر: 155 currencies.']],
+ see:'هر ۱۵۵ کد واقعی‌ان و همون‌هایی‌ان که اکستنشن پشتیبانی می‌کنه.',mv:'ردیف‌ها خلاف هم حرکت می‌کنن، کدها با ریتم روشن می‌شن و سطح کم‌کم صاف می‌شه.'},
+{t:'حریم خصوصی، قفل',a:38.18,b:43.64,f:[['b29',38.5,'کدها به وسط می‌ریزن'],['b30',39.1,'از دلشون یک قفل باز بیرون میاد'],['b31',39.65,'قفل بسته می‌شه: کلیک'],['b32',42.5,'متن روی تصویر: Privacy. Locked in.']],
+ see:'زمینه‌ی کاملاً سیاه، یک قفل فلزی با نشان ehinium، و یک جمله‌ی خیلی درشت. هیچ چیز دیگه‌ای توی قاب نیست.',mv:'حلقه‌ی قفل می‌چرخه و محکم پایین میاد و بدنه یک لحظه فشرده می‌شه. بعد قفل بالا می‌ره و تیتر کلمه‌به‌کلمه میاد.'},
+{t:'به پول خودت',a:43.64,b:46.36,f:[['b33',44.45,'همون پنج قیمت شروع ویدیو، هر کدوم با پول خودش'],['b34',45.75,'متن روی تصویر: In your money.']],
+ see:'جواب سؤال اول. پنج قیمت نامربوط حالا یک ستون مرتب دلاری‌ان.',mv:'هر قیمت روی یک ضرب ورق می‌خوره و به دلار تبدیل می‌شه.'},
+{t:'پایان',a:46.36,b:53.7,f:[['b35',46.76,'خط‌های بین قیمت‌ها تا می‌شن و دو میله می‌سازن'],['b36',47.15,'میله‌ها می‌شن دو فلش لوگو'],['b37',50.5,'لوگو، نام کامل و محل دریافت']],
+ see:'ehinium، زیرش Universal Converter و Free on the Chrome Web Store.',mv:'لوگو از همون خط‌های شات قبل ساخته می‌شه. قاب آخر چند ثانیه ثابت می‌مونه.'}]
+const pct=s=>`flex:${(s.b-s.a).toFixed(2)} 1 0`
+strip.innerHTML=S.map((s,i)=>`<a href="#shot-${i+1}" aria-label="شات ${fa(i+1)}: ${s.t}" style="${pct(s)};background-image:url(frames/${s.f[s.f.length-1][0]}.jpg)"></a>`).join('')
+ticks.innerHTML=S.map((s,i)=>`<span style="${pct(s)}">${s.b-s.a<1&&i?'':fa(s.a.toFixed(1))}</span>`).join('')
+shots.innerHTML=S.map((s,i)=>{
+ const fr=`<div class="fr${s.f.length<2?' one':''}" style="--n:${s.f.length}">${s.f.map(([k,t,c])=>`<figure><img src="frames/${k}.jpg" alt="${c}" width="1920" height="1080"${i>1?' loading="lazy"':''}><figcaption>${c.replace(/[\d.]+ (?:ml|fl oz|GBP)|How much is that\?|155 currencies\.|In your money\.|Privacy\. Locked in\./g,m=>`<bdi dir="ltr">${m}</bdi>`)}</figcaption></figure>`).join('')}</div>`
+ const dl=`<dl>${[['تصویر',s.see],['حرکت',s.mv]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b.replace(/€[\d.]+/g,m=>`<bdi dir="ltr">${m}</bdi>`)}</dd></div>`).join('')}</dl>`
+ return`<section class="shot band" id="shot-${i+1}"><div class="head"><h2>شات ${fa(i+1)}: ${s.t}</h2><span>از ${fa(s.a.toFixed(2))} تا ${fa(s.b.toFixed(2))} ثانیه</span></div>${s.f.length<2?`<div class="solo">${fr}${dl}</div>`:fr+dl}</section>`}).join('')
+}
+</script>
+</body>
+</html>
